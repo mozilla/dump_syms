@@ -16,6 +16,7 @@ use crate::common::{self, demangle_options};
 use crate::inline_origins::InlineOrigins;
 use crate::line::{InlineAddressRange, InlineSite, Lines};
 use crate::platform::Platform;
+use crate::utils;
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum Type {
@@ -92,6 +93,7 @@ impl Collector {
         fun: &Function<'a>,
         source: &mut SourceFiles,
         inline_origins: &mut InlineOrigins<'a>,
+        pending_names: &mut Vec<(u32, Name<'a>)>,
     ) {
         if fun.address == 0 {
             return;
@@ -121,10 +123,12 @@ impl Collector {
         // compute line length
         lines.finalize(fun.address as u32, fun.size as u32);
 
+        // The name is demangled later, in parallel, in `collect_functions`.
+        pending_names.push((fun.address as u32, fun.name.clone()));
         self.syms.insert(
             fun.address as u32,
             Symbol {
-                name: Self::demangle(&fun.name),
+                name: String::new(),
                 is_public: false,
                 is_multiple: false,
                 is_synthetic: false,
@@ -345,14 +349,25 @@ impl Collector {
         source: &mut SourceFiles,
         inline_origins: &mut InlineOrigins<'a>,
     ) -> common::Result<()> {
+        let mut pending_names = Vec::new();
         for fun in ds.functions() {
             match fun {
                 Ok(fun) => {
-                    self.collect_function(&fun, source, inline_origins);
+                    self.collect_function(&fun, source, inline_origins, &mut pending_names);
                 }
                 Err(e) => {
                     error!("Function collection: {e:?}");
                 }
+            }
+        }
+
+        // Demangling is expensive, so do it in parallel.
+        let names = utils::par_chunks(&pending_names, |c| {
+            c.iter().map(|(_, n)| Self::demangle(n)).collect::<Vec<_>>()
+        });
+        for ((addr, _), name) in pending_names.iter().zip(names.concat()) {
+            if let Some(sym) = self.syms.get_mut(addr) {
+                sym.name = name;
             }
         }
 
