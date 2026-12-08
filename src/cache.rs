@@ -5,7 +5,7 @@
 
 use dirs::home_dir;
 use futures::{stream, StreamExt};
-use reqwest::{blocking, header::USER_AGENT, Client};
+use reqwest::{blocking, header::USER_AGENT, Client, StatusCode};
 use std::fs::{self, File};
 use std::io::{BufWriter, Read, Write};
 use std::path::{Path, PathBuf};
@@ -194,21 +194,27 @@ fn get_jobs(servers: &[SymbolServer], id: &str, base: &Path, file_name: &str) ->
     jobs
 }
 
-async fn check_if_file_exists(results: Arc<Mutex<Vec<Job>>>, client: &Client, job: Job) {
+async fn check_if_file_exists(results: Arc<Mutex<Vec<(bool, Job)>>>, client: &Client, job: Job) {
     if let Ok(res) = client
         .head(&job.url)
         .header(USER_AGENT, DEFAULT_USER_AGENT)
         .send()
         .await
     {
-        if res.status() == 200 {
-            let mut results = results.lock().unwrap();
-            results.push(job);
+        // The Microsoft symbol server randomly answers 405 to HEAD requests for
+        // existing files, so keep them and let the GET request decide.
+        let status = res.status();
+        if status == StatusCode::OK || status == StatusCode::METHOD_NOT_ALLOWED {
+            results
+                .lock()
+                .unwrap()
+                .push((status != StatusCode::OK, job));
         }
     }
 }
 
-fn check_data(jobs: Vec<Job>) -> Option<Job> {
+/// Returns the jobs whose file may exist, the most likely ones first.
+fn check_data(jobs: Vec<Job>) -> Vec<Job> {
     let client = Client::new();
     let n_queries = jobs.len();
     let results = Arc::new(Mutex::new(Vec::new()));
@@ -225,32 +231,26 @@ fn check_data(jobs: Vec<Job>) -> Option<Job> {
             .await
     });
 
-    let results = Arc::try_unwrap(results).unwrap().into_inner().unwrap();
-    results.first().cloned()
+    let mut results = Arc::try_unwrap(results).unwrap().into_inner().unwrap();
+    results.sort_by_key(|(maybe, _)| *maybe);
+    results.into_iter().map(|(_, job)| job).collect()
 }
 
 fn fetch_data(jobs: Vec<Job>) -> Option<Vec<u8>> {
-    if let Some(job) = check_data(jobs) {
-        let mut buf = Vec::new();
-        let client = blocking::Client::new();
-        let resp = client
+    let client = blocking::Client::new();
+    check_data(jobs).into_iter().find_map(|job| {
+        let mut resp = client
             .get(&job.url)
             .header(USER_AGENT, DEFAULT_USER_AGENT)
-            .send();
-        if let Ok(mut resp) = resp {
-            if resp.copy_to(&mut buf).is_err() {
-                None
-            } else if copy_in_cache(job.cache, &buf) {
-                Some(buf)
-            } else {
-                None
-            }
-        } else {
-            None
+            .send()
+            .ok()?;
+        if !resp.status().is_success() {
+            return None;
         }
-    } else {
-        None
-    }
+        let mut buf = Vec::new();
+        resp.copy_to(&mut buf).ok()?;
+        copy_in_cache(job.cache, &buf).then_some(buf)
+    })
 }
 
 pub fn search_file(
