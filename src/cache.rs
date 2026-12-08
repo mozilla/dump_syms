@@ -288,3 +288,75 @@ pub fn search_file(
         (None, file_name)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::{BufRead, BufReader};
+    use std::net::TcpListener;
+
+    /// Starts a server answering like the Microsoft symbol server sometimes does:
+    /// 405 to every HEAD request, and `data` to a GET request on `path`.
+    fn start_server(path: &'static str, data: &'static [u8]) -> String {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}", listener.local_addr().unwrap());
+        std::thread::spawn(move || {
+            for mut stream in listener.incoming().flatten() {
+                let mut reader = BufReader::new(&stream);
+                let mut request = String::new();
+                reader.read_line(&mut request).unwrap();
+                // Skip the headers.
+                let mut line = String::new();
+                while reader.read_line(&mut line).unwrap() > 2 {
+                    line.clear();
+                }
+                let (status, body) = if request.starts_with("HEAD") {
+                    ("405 Method Not Allowed", &b""[..])
+                } else if request.split(' ').nth(1) == Some(path) {
+                    ("200 OK", data)
+                } else {
+                    ("404 Not Found", &b"Not found"[..])
+                };
+                let header = format!(
+                    "HTTP/1.1 {status}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                    body.len()
+                );
+                let _ = stream.write_all(header.as_bytes());
+                let _ = stream.write_all(body);
+            }
+        });
+        url
+    }
+
+    fn get_servers(url: String, cache: &Path) -> Vec<SymbolServer> {
+        vec![SymbolServer {
+            cache: Some(cache.to_str().unwrap().to_string()),
+            server: url,
+        }]
+    }
+
+    #[test]
+    fn test_head_not_allowed() {
+        let url = start_server("/foo.pdb/ABCD1/foo.pdb", b"some data");
+        let cache = tempfile::tempdir().unwrap();
+        let servers = get_servers(url, cache.path());
+
+        let (buf, _) = search_file("foo.pdb".to_string(), "ABCD1", Some(&servers));
+
+        assert_eq!(buf.as_deref(), Some(&b"some data"[..]));
+        assert!(cache.path().join("foo.pdb/ABCD1/foo.pdb").exists());
+    }
+
+    #[test]
+    fn test_head_not_allowed_missing_file() {
+        let url = start_server("/foo.pdb/ABCD1/foo.pdb", b"some data");
+        let cache = tempfile::tempdir().unwrap();
+        let servers = get_servers(url, cache.path());
+
+        let (buf, _) = search_file("bar.pdb".to_string(), "ABCD1", Some(&servers));
+
+        // The 404 page must not be returned or cached.
+        assert!(buf.is_none());
+        assert!(!cache.path().join("bar.pdb").exists());
+    }
+}
