@@ -491,6 +491,9 @@ pub fn several_files(config: &Config, filenames: &[&str]) -> common::Result<()> 
 
     let (sender, receiver) = bounded(num_jobs + 1);
 
+    // The jobs share the cores.
+    let threads_per_job = thread::available_parallelism().map_or(1, |n| n.get()) / num_jobs.max(1);
+
     let mut receivers = Vec::with_capacity(num_jobs);
     for i in 0..num_jobs {
         let sender = sender.clone();
@@ -504,6 +507,7 @@ pub fn several_files(config: &Config, filenames: &[&str]) -> common::Result<()> 
         let t = thread::Builder::new()
             .name(format!("dump-syms {i}"))
             .spawn(move || {
+                utils::set_max_threads(threads_per_job);
                 consumer(
                     arch, sender, receiver, results, counter, num_jobs, output, check_cfi,
                 )

@@ -4,6 +4,7 @@
 // copied, modified, or distributed except according to those terms.
 
 use cab::Cabinet;
+use std::cell::Cell;
 use std::fs::{self, File, Metadata};
 use std::io::{Cursor, Read};
 use std::path::{Component, Path, PathBuf};
@@ -220,4 +221,42 @@ pub fn read<P: AsRef<Path>>(path: P) -> common::Result<Vec<u8>> {
     });
 
     Ok(buf)
+}
+
+thread_local! {
+    static MAX_THREADS: Cell<Option<usize>> = const { Cell::new(None) };
+}
+
+/// Limits the threads used by `par_chunks` on the current thread, so that
+/// several files dumped at the same time share the cores.
+pub(crate) fn set_max_threads(n: usize) {
+    MAX_THREADS.set(Some(n.max(1)));
+}
+
+/// Splits `items` into one chunk per core, applies `f` to each chunk in parallel
+/// and returns the results in order.
+pub fn par_chunks<T: Sync, R: Send>(items: &[T], f: impl Fn(&[T]) -> R + Sync) -> Vec<R> {
+    let threads = MAX_THREADS
+        .get()
+        .unwrap_or_else(|| std::thread::available_parallelism().map_or(1, |n| n.get()));
+    if threads == 1 || items.len() < 1024 {
+        return vec![f(items)];
+    }
+    let f = &f;
+    std::thread::scope(|s| {
+        let handles: Vec<_> = items
+            .chunks(items.len().div_ceil(threads))
+            .map(|chunk| s.spawn(move || f(chunk)))
+            .collect();
+        handles.into_iter().map(|h| h.join().unwrap()).collect()
+    })
+}
+
+#[test]
+fn test_par_chunks_keeps_order() {
+    for n in [0, 1, 1024, 10_000] {
+        let items: Vec<usize> = (0..n).collect();
+        let res: Vec<usize> = par_chunks(&items, |c| c.to_vec()).concat();
+        assert_eq!(res, items);
+    }
 }

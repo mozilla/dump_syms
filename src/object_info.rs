@@ -5,7 +5,7 @@
 
 use log::error;
 use std::collections::btree_map;
-use std::fmt::{Display, Formatter};
+use std::fmt::{Display, Formatter, Write as _};
 use std::io::Write;
 use std::sync::Arc;
 use symbolic::cfi::AsciiCfiWriter;
@@ -18,6 +18,7 @@ use crate::common::{self, EXTRA_INFO};
 use crate::inline_origins::{merge_inline_origins, InlineOrigins};
 use crate::mapping::PathMappings;
 use crate::platform::Platform;
+use crate::utils;
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum Type {
@@ -73,8 +74,17 @@ impl Display for ObjectInfo {
             writeln!(f, "INLINE_ORIGIN {n} {function_name}")?;
         }
 
-        for sym in self.symbols.values() {
-            write!(f, "{sym}")?;
+        // Format the symbols in parallel, in batches to bound memory usage.
+        let symbols: Vec<_> = self.symbols.values().collect();
+        for batch in symbols.chunks(1 << 16) {
+            for chunk in utils::par_chunks(batch, |syms| {
+                syms.iter().fold(String::new(), |mut out, sym| {
+                    let _ = write!(out, "{sym}");
+                    out
+                })
+            }) {
+                f.write_str(&chunk)?;
+            }
         }
 
         write!(f, "{}", self.stack)?;
@@ -135,7 +145,12 @@ impl ObjectInfo {
             Type::Stripped
         };
 
-        collector.collect_functions(&ds, &mut source, &mut inline_origins)?;
+        // Generate the CFI on another thread while collecting the functions.
+        let stack = std::thread::scope(|s| {
+            let stack = s.spawn(|| get_stack_info(Some(main_object), pe_object));
+            collector.collect_functions(&ds, &mut source, &mut inline_origins)?;
+            common::Result::Ok(stack.join().unwrap())
+        })?;
 
         if let Object::Pe(pe) = &main_object {
             if let Some(exception_data) = pe.exception_data() {
@@ -154,7 +169,6 @@ impl ObjectInfo {
             }
         }
 
-        let stack = get_stack_info(Some(main_object), pe_object);
         let symbols = super::symbol::add_executable_section_symbols(
             collector.syms,
             main_file_name,
