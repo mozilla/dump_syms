@@ -1,7 +1,8 @@
 # dump_syms
 
+![Crates.io Version](https://img.shields.io/crates/v/dump_syms)
 [![Task Status](https://community-tc.services.mozilla.com/api/github/v1/repository/mozilla/dump_syms/main/badge.svg)](https://community-tc.services.mozilla.com/api/github/v1/repository/mozilla/dump_syms/main/latest)
-[![codecov](https://codecov.io/gh/calixteman/dump_syms/branch/master/graph/badge.svg)](https://codecov.io/gh/calixteman/dump_syms)
+[![codecov](https://codecov.io/gh/mozilla/dump_syms/branch/main/graph/badge.svg)](https://codecov.io/gh/mozilla/dump_syms)
 
 dump_syms is a command-line utility for parsing the debugging information the
 compiler provides (whether as DWARF or STABS sections in an ELF file or as
