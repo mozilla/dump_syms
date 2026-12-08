@@ -5,10 +5,11 @@ use symbolic::demangle::Demangle;
 use std::collections::HashMap;
 
 use crate::common;
+use crate::utils;
 
 #[derive(Debug, Default)]
 pub struct InlineOrigins<'a> {
-    demangled_names: Vec<String>,
+    mangled_names: Vec<Name<'a>>,
     index_for_mangled_name: HashMap<Name<'a>, u32>,
 }
 
@@ -18,15 +19,19 @@ impl<'a> InlineOrigins<'a> {
             return *index;
         }
 
-        let s = Self::demangle_and_sanitize(name);
-        let index = self.demangled_names.len() as u32;
-        self.demangled_names.push(s);
+        let index = self.mangled_names.len() as u32;
+        self.mangled_names.push(name.clone());
         self.index_for_mangled_name.insert(name.clone(), index);
         index
     }
 
     pub fn get_list(self) -> Vec<String> {
-        self.demangled_names
+        utils::par_chunks(&self.mangled_names, |c| {
+            c.iter()
+                .map(Self::demangle_and_sanitize)
+                .collect::<Vec<_>>()
+        })
+        .concat()
     }
 
     fn demangle_and_sanitize(name: &Name) -> String {
