@@ -252,18 +252,18 @@ fn get_from_id(
     config: &Config,
     path: &Path,
     filename: String,
-) -> common::Result<(Vec<u8>, String)> {
+) -> common::Result<(utils::FileBuf, String)> {
     if let Some(id) = config.debug_id.or(config.code_id) {
         let symbol_server = crate::cache::get_sym_servers(config.symbol_server);
         let (buf, filename) = crate::cache::search_file(filename, id, symbol_server.as_ref());
         return if let Some(buf) = buf {
-            Ok((buf, filename))
+            Ok((utils::FileBuf::Owned(buf), filename))
         } else {
             anyhow::bail!("Impossible to get file {} with id {}", filename, id)
         };
     }
 
-    Ok((utils::read_file(path), filename))
+    Ok((utils::read_file_mapped(path), filename))
 }
 
 #[cfg(not(feature = "http"))]
@@ -271,8 +271,8 @@ fn get_from_id(
     _config: &Config,
     path: &Path,
     filename: String,
-) -> common::Result<(Vec<u8>, String)> {
-    Ok((utils::read_file(path), filename))
+) -> common::Result<(utils::FileBuf, String)> {
+    Ok((utils::read_file_mapped(path), filename))
 }
 
 pub fn single_file(config: &Config, filename: &str) -> common::Result<()> {
@@ -290,7 +290,7 @@ pub fn single_file(config: &Config, filename: &str) -> common::Result<()> {
     .map(Arc::new);
     let arch = get_arch(config)?;
     let object_info = get_object_info(
-        buf,
+        &buf,
         path,
         &filename,
         path_mappings,
@@ -303,7 +303,7 @@ pub fn single_file(config: &Config, filename: &str) -> common::Result<()> {
 
 /// Detects the object format based on the bytes in the file.
 fn get_object_info(
-    buf: Vec<u8>,
+    buf: &[u8],
     path: &Path,
     filename: &str,
     file_mapping: Option<Arc<PathMappings>>,
@@ -311,14 +311,14 @@ fn get_object_info(
     symbol_server: Option<&str>,
     emit_inlines: bool,
 ) -> common::Result<ObjectInfo> {
-    let object_info = match peek(&buf, true /* check for fat binary */) {
+    let object_info = match peek(buf, true /* check for fat binary */) {
         FileFormat::Elf => {
-            ObjectInfo::from_elf(&buf, filename, Platform::Linux, file_mapping, emit_inlines)?
+            ObjectInfo::from_elf(buf, filename, Platform::Linux, file_mapping, emit_inlines)?
         }
-        FileFormat::Pdb => get_pdb_object_info(&buf, path, filename, file_mapping, emit_inlines)?,
+        FileFormat::Pdb => get_pdb_object_info(buf, path, filename, file_mapping, emit_inlines)?,
         FileFormat::Pe => {
             if let Ok(pdb_info) = get_pe_pdb_object_info(
-                &buf,
+                buf,
                 path,
                 filename,
                 file_mapping,
@@ -327,11 +327,11 @@ fn get_object_info(
             ) {
                 pdb_info
             } else {
-                get_pe_object_info(&buf, path, filename)?
+                get_pe_object_info(buf, path, filename)?
             }
         }
         FileFormat::MachO => {
-            ObjectInfo::from_macho(&buf, filename, arch, file_mapping, emit_inlines)?
+            ObjectInfo::from_macho(buf, filename, arch, file_mapping, emit_inlines)?
         }
         _ => anyhow::bail!("Unknown file format"),
     };
@@ -435,10 +435,10 @@ fn consumer(
             JobType::Get => {
                 let path = PathBuf::from(file);
                 let filename = utils::get_filename(&path);
-                let buf = utils::read_file(&path);
+                let buf = utils::read_file_mapped(&path);
 
                 let info =
-                    get_object_info(buf, &path, &filename, mapping, arch, None, collect_inlines)?;
+                    get_object_info(&buf, &path, &filename, mapping, arch, None, collect_inlines)?;
 
                 let mut results = results.lock().unwrap();
                 let info = if let Some(prev) = results.remove(info.get_debug_id()) {

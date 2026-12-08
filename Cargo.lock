@@ -418,6 +418,7 @@ dependencies = [
  "hashbrown",
  "log",
  "lzma-rs",
+ "memmap2",
  "num_cpus",
  "regex",
  "reqwest",
