@@ -202,7 +202,7 @@ pub fn get_writer_for_sym(fo: &FileOutput) -> std::io::BufWriter<Box<dyn std::io
     std::io::BufWriter::new(output)
 }
 
-fn store(output: &Output, check_cfi: bool, object_info: ObjectInfo) -> common::Result<()> {
+fn store(output: &Output, check_cfi: bool, object_info: &ObjectInfo) -> common::Result<()> {
     anyhow::ensure!(!check_cfi || object_info.has_stack(), "No CFI data");
 
     let sym_store_path = |dir: &Path| -> Option<PathBuf> {
@@ -298,7 +298,15 @@ pub fn single_file(config: &Config, filename: &str) -> common::Result<()> {
         config.symbol_server,
         config.emit_inlines,
     )?;
-    store(&config.output, config.check_cfi, object_info)
+    let res = store(&config.output, config.check_cfi, &object_info);
+
+    // Unmap the file now so the caller can delete it, but free the symbols on
+    // another thread: it takes over a second for libxul and the binary exits
+    // without waiting for it.
+    drop(buf);
+    let _ = std::thread::Builder::new().spawn(move || drop(object_info));
+
+    res
 }
 
 /// Detects the object format based on the bytes in the file.
@@ -383,7 +391,7 @@ fn send_store_jobs(
 ) -> common::Result<()> {
     if results.len() == 1 {
         let (_, d) = results.drain().take(1).next().unwrap();
-        self::store(&output, check_cfi, d)?;
+        self::store(&output, check_cfi, &d)?;
     } else {
         for (_, d) in results.drain() {
             sender
@@ -451,7 +459,7 @@ fn consumer(
                 results.insert(info.get_debug_id().to_string(), info);
             }
             JobType::Dump(d) => {
-                self::store(&output, check_cfi, d)?;
+                self::store(&output, check_cfi, &d)?;
                 continue;
             }
         }
