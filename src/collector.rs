@@ -343,6 +343,19 @@ impl Collector {
         }
     }
 
+    fn collect_one<'a, E: std::fmt::Debug>(
+        &mut self,
+        fun: Result<Function<'a>, E>,
+        source: &mut SourceFiles,
+        inline_origins: &mut InlineOrigins<'a>,
+        pending_names: &mut Vec<(u32, Name<'a>)>,
+    ) {
+        match fun {
+            Ok(fun) => self.collect_function(&fun, source, inline_origins, pending_names),
+            Err(e) => error!("Function collection: {e:?}"),
+        }
+    }
+
     pub fn collect_functions<'a>(
         &mut self,
         ds: &'a ObjectDebugSession,
@@ -350,13 +363,28 @@ impl Collector {
         inline_origins: &mut InlineOrigins<'a>,
     ) -> common::Result<()> {
         let mut pending_names = Vec::new();
-        for fun in ds.functions() {
-            match fun {
-                Ok(fun) => {
-                    self.collect_function(&fun, source, inline_origins, &mut pending_names);
+
+        match ds {
+            // Parse the DWARF on another thread, and send the functions in batches.
+            // The PDB debug session can't be shared between threads.
+            ObjectDebugSession::Dwarf(dwarf) => std::thread::scope(|s| {
+                let (sender, receiver) = crossbeam::channel::bounded(64);
+                s.spawn(move || {
+                    let mut funs = dwarf.functions();
+                    loop {
+                        let batch: Vec<_> = funs.by_ref().take(256).collect();
+                        if batch.is_empty() || sender.send(batch).is_err() {
+                            break;
+                        }
+                    }
+                });
+                for fun in receiver.iter().flatten() {
+                    self.collect_one(fun, source, inline_origins, &mut pending_names);
                 }
-                Err(e) => {
-                    error!("Function collection: {e:?}");
+            }),
+            _ => {
+                for fun in ds.functions() {
+                    self.collect_one(fun, source, inline_origins, &mut pending_names);
                 }
             }
         }
