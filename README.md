@@ -14,7 +14,7 @@ symbol file format.
 Use dump_syms:
 
     dump_syms [FLAGS] [OPTIONS] <filenames>...
-    
+
 for help:
 
     dump_syms --help
@@ -25,7 +25,7 @@ for help:
 To build:
 
     cargo build
-    
+
 To run tests:
 
     cargo test
