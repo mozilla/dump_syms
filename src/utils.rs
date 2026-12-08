@@ -4,9 +4,11 @@
 // copied, modified, or distributed except according to those terms.
 
 use cab::Cabinet;
+use memmap2::Mmap;
 use std::cell::Cell;
 use std::fs::{self, File, Metadata};
 use std::io::{Cursor, Read};
+use std::ops::Deref;
 use std::path::{Component, Path, PathBuf};
 
 use crate::common;
@@ -32,6 +34,40 @@ pub fn read_file<P: AsRef<Path>>(path: P) -> Vec<u8> {
 
     read_cabinet(buf, path.clone())
         .unwrap_or_else(|| panic!("Unable to read the cabinet file {}", path.to_str().unwrap()))
+}
+
+/// The content of an input file: either memory-mapped or read into memory.
+pub enum FileBuf {
+    Owned(Vec<u8>),
+    Mapped(Mmap),
+}
+
+impl Deref for FileBuf {
+    type Target = [u8];
+
+    fn deref(&self) -> &[u8] {
+        match self {
+            Self::Owned(buf) => buf,
+            Self::Mapped(map) => map,
+        }
+    }
+}
+
+/// Like `read_file` but memory-maps the file, which avoids copying big debug files
+/// (several GB for libxul) in memory. Cabinet files are still read and decompressed.
+pub fn read_file_mapped<P: AsRef<Path>>(path: P) -> FileBuf {
+    let path = path.as_ref();
+    let real_path = fs::metadata(path)
+        .ok()
+        .and_then(|m| get_mac_bundle(&m, path))
+        .map_or_else(|| path.to_path_buf(), |(_, p)| p);
+    // SAFETY: the file must not be modified while we're dumping it: if it's
+    // truncated, reading the missing pages raises SIGBUS. That's fine for the
+    // build, which dumps the files once they're linked.
+    match File::open(real_path).and_then(|f| unsafe { Mmap::map(&f) }) {
+        Ok(map) if !map.starts_with(b"MSCF") => FileBuf::Mapped(map),
+        _ => FileBuf::Owned(read_file(path)),
+    }
 }
 
 pub(crate) fn get_base(file_name: &str) -> PathBuf {

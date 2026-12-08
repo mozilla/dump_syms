@@ -31,6 +31,7 @@ goblin = "0.10" # Keep in sync with symbolic-debuginfo
 hashbrown = { version = "0.15", features = ["serde"] }
 log = "0.4"
 lzma-rs = "0.3.0"
+memmap2 = "0.9"
 num_cpus = "1.13"
 regex = "1.6"
 reqwest = { version = "0.12", optional = true, default-features = false, features = [
