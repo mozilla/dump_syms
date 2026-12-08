@@ -5,7 +5,7 @@
 
 use dirs::home_dir;
 use futures::{stream, StreamExt};
-use reqwest::{blocking, header::USER_AGENT, Client};
+use reqwest::{blocking, header::USER_AGENT, Client, StatusCode};
 use std::fs::{self, File};
 use std::io::{BufWriter, Read, Write};
 use std::path::{Path, PathBuf};
@@ -194,21 +194,27 @@ fn get_jobs(servers: &[SymbolServer], id: &str, base: &Path, file_name: &str) ->
     jobs
 }
 
-async fn check_if_file_exists(results: Arc<Mutex<Vec<Job>>>, client: &Client, job: Job) {
+async fn check_if_file_exists(results: Arc<Mutex<Vec<(bool, Job)>>>, client: &Client, job: Job) {
     if let Ok(res) = client
         .head(&job.url)
         .header(USER_AGENT, DEFAULT_USER_AGENT)
         .send()
         .await
     {
-        if res.status() == 200 {
-            let mut results = results.lock().unwrap();
-            results.push(job);
+        // The Microsoft symbol server randomly answers 405 to HEAD requests for
+        // existing files, so keep them and let the GET request decide.
+        let status = res.status();
+        if status == StatusCode::OK || status == StatusCode::METHOD_NOT_ALLOWED {
+            results
+                .lock()
+                .unwrap()
+                .push((status != StatusCode::OK, job));
         }
     }
 }
 
-fn check_data(jobs: Vec<Job>) -> Option<Job> {
+/// Returns the jobs whose file may exist, the most likely ones first.
+fn check_data(jobs: Vec<Job>) -> Vec<Job> {
     let client = Client::new();
     let n_queries = jobs.len();
     let results = Arc::new(Mutex::new(Vec::new()));
@@ -225,32 +231,26 @@ fn check_data(jobs: Vec<Job>) -> Option<Job> {
             .await
     });
 
-    let results = Arc::try_unwrap(results).unwrap().into_inner().unwrap();
-    results.first().cloned()
+    let mut results = Arc::try_unwrap(results).unwrap().into_inner().unwrap();
+    results.sort_by_key(|(maybe, _)| *maybe);
+    results.into_iter().map(|(_, job)| job).collect()
 }
 
 fn fetch_data(jobs: Vec<Job>) -> Option<Vec<u8>> {
-    if let Some(job) = check_data(jobs) {
-        let mut buf = Vec::new();
-        let client = blocking::Client::new();
-        let resp = client
+    let client = blocking::Client::new();
+    check_data(jobs).into_iter().find_map(|job| {
+        let mut resp = client
             .get(&job.url)
             .header(USER_AGENT, DEFAULT_USER_AGENT)
-            .send();
-        if let Ok(mut resp) = resp {
-            if resp.copy_to(&mut buf).is_err() {
-                None
-            } else if copy_in_cache(job.cache, &buf) {
-                Some(buf)
-            } else {
-                None
-            }
-        } else {
-            None
+            .send()
+            .ok()?;
+        if !resp.status().is_success() {
+            return None;
         }
-    } else {
-        None
-    }
+        let mut buf = Vec::new();
+        resp.copy_to(&mut buf).ok()?;
+        copy_in_cache(job.cache, &buf).then_some(buf)
+    })
 }
 
 pub fn search_file(
@@ -286,5 +286,77 @@ pub fn search_file(
         (Some(buf), file_name)
     } else {
         (None, file_name)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::{BufRead, BufReader};
+    use std::net::TcpListener;
+
+    /// Starts a server answering like the Microsoft symbol server sometimes does:
+    /// 405 to every HEAD request, and `data` to a GET request on `path`.
+    fn start_server(path: &'static str, data: &'static [u8]) -> String {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}", listener.local_addr().unwrap());
+        std::thread::spawn(move || {
+            for mut stream in listener.incoming().flatten() {
+                let mut reader = BufReader::new(&stream);
+                let mut request = String::new();
+                reader.read_line(&mut request).unwrap();
+                // Skip the headers.
+                let mut line = String::new();
+                while reader.read_line(&mut line).unwrap() > 2 {
+                    line.clear();
+                }
+                let (status, body) = if request.starts_with("HEAD") {
+                    ("405 Method Not Allowed", &b""[..])
+                } else if request.split(' ').nth(1) == Some(path) {
+                    ("200 OK", data)
+                } else {
+                    ("404 Not Found", &b"Not found"[..])
+                };
+                let header = format!(
+                    "HTTP/1.1 {status}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                    body.len()
+                );
+                let _ = stream.write_all(header.as_bytes());
+                let _ = stream.write_all(body);
+            }
+        });
+        url
+    }
+
+    fn get_servers(url: String, cache: &Path) -> Vec<SymbolServer> {
+        vec![SymbolServer {
+            cache: Some(cache.to_str().unwrap().to_string()),
+            server: url,
+        }]
+    }
+
+    #[test]
+    fn test_head_not_allowed() {
+        let url = start_server("/foo.pdb/ABCD1/foo.pdb", b"some data");
+        let cache = tempfile::tempdir().unwrap();
+        let servers = get_servers(url, cache.path());
+
+        let (buf, _) = search_file("foo.pdb".to_string(), "ABCD1", Some(&servers));
+
+        assert_eq!(buf.as_deref(), Some(&b"some data"[..]));
+        assert!(cache.path().join("foo.pdb/ABCD1/foo.pdb").exists());
+    }
+
+    #[test]
+    fn test_head_not_allowed_missing_file() {
+        let url = start_server("/foo.pdb/ABCD1/foo.pdb", b"some data");
+        let cache = tempfile::tempdir().unwrap();
+        let servers = get_servers(url, cache.path());
+
+        let (buf, _) = search_file("bar.pdb".to_string(), "ABCD1", Some(&servers));
+
+        // The 404 page must not be returned or cached.
+        assert!(buf.is_none());
+        assert!(!cache.path().join("bar.pdb").exists());
     }
 }
