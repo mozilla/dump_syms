@@ -29,3 +29,12 @@ To build:
 To run tests:
 
     cargo test
+
+To run benchmarks (in `benches/`, measured in CI by [CodSpeed](https://app.codspeed.io/mozilla/dump_syms)):
+
+    cargo bench
+
+To measure them like CI does, with the CodSpeed CLI and `cargo-codspeed`:
+
+    cargo codspeed build -m simulation
+    codspeed run -m simulation -- cargo codspeed run
