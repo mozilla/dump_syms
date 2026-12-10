@@ -47,6 +47,7 @@ url = "2.2"
 uuid = "1"
 
 [dev-dependencies]
+divan = { version = "6.1.0", package = "codspeed-divan-compat" }
 reqwest = { version = "0.12", default-features = false, features = [
     "blocking",
     "rustls-tls",
@@ -57,3 +58,7 @@ tempfile = "3"
 [profile.dist]
 inherits = "release"
 lto = "thin"
+
+[[bench]]
+name = "dump"
+harness = false
