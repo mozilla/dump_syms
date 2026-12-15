@@ -58,6 +58,37 @@ fn pdb<const INLINES: bool>(bencher: Bencher, name: &str) {
     });
 }
 
+/// Every PDB in `test_data` (including the cabinet-compressed one) with the
+/// PE file it belongs to.
+const PDB_TO_SYM_FILES: &[(&str, &str)] = &[
+    ("basic32-min.pdb", "basic32-min.dll"),
+    ("basic64.pdb", "basic64.dll"),
+    ("basic-opt32.pdb", "basic-opt32.dll"),
+    ("basic-opt64.pdb", "basic-opt64.dll"),
+    ("dump_syms_regtest64.pdb", "dump_syms_regtest64.exe"),
+    ("basic32.pd_", "basic32.dll"),
+];
+
+/// Whole `dump_syms --inlines foo.pdb` run, as done by Firefox CI: PDB + PE
+/// parsing, symbol collection and writing of the Breakpad `.sym` text.
+#[divan::bench(args = PDB_TO_SYM_FILES)]
+fn pdb_to_sym(bencher: Bencher, (pdb_name, pe_name): (&str, &str)) {
+    // `utils::read_file` decompresses `.pd_` files, like the command line does.
+    let pdb_buf = read(&format!("windows/{pdb_name}"));
+    let pe_buf = read(&format!("windows/{pe_name}"));
+    let pdb_name = pdb_name.replace(".pd_", ".pdb");
+
+    bencher.bench_local(|| {
+        let pdb = PdbObject::parse(&pdb_buf).unwrap();
+        let pe = PeObject::parse(&pe_buf).unwrap();
+        let info =
+            ObjectInfo::from_pdb(pdb, &pdb_name, Some(pe_name), Some(pe), None, true).unwrap();
+        let mut out = Vec::new();
+        info.dump(&mut out).unwrap();
+        out
+    });
+}
+
 /// PE file without its PDB: only exports and unwind information.
 #[divan::bench(args = ["basic64.dll", "mozwer.dll"])]
 fn pe(bencher: Bencher, name: &str) {
