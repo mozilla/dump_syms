@@ -5,7 +5,7 @@
 
 use log::error;
 use std::collections::btree_map;
-use std::fmt::{Display, Formatter, Write as _};
+use std::fmt::Write as _;
 use std::io::Write;
 use std::sync::Arc;
 use symbolic::cfi::AsciiCfiWriter;
@@ -19,6 +19,10 @@ use crate::inline_origins::{merge_inline_origins, InlineOrigins};
 use crate::mapping::PathMappings;
 use crate::platform::Platform;
 use crate::utils;
+
+/// The symbols are formatted in parallel by batches of this size, to bound
+/// the memory used by the formatted strings.
+const SYMBOLS_BATCH_SIZE: usize = 1 << 16;
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum Type {
@@ -39,58 +43,6 @@ pub struct ObjectInfo {
     stack: String,
     bin_type: Type,
     platform: Platform,
-}
-
-impl Display for ObjectInfo {
-    fn fmt(&self, f: &mut Formatter) -> std::fmt::Result {
-        writeln!(
-            f,
-            "MODULE {} {} {} {}",
-            self.platform, self.cpu, self.debug_id, self.file_name
-        )?;
-
-        if let Some(code_id) = self.code_id.as_ref() {
-            let pe_name = self.pe_name.as_deref().unwrap_or_default();
-            let line = format!("INFO CODE_ID {code_id} {pe_name}");
-            writeln!(f, "{}", line.trim())?;
-        }
-
-        if let Some(extra_info) = EXTRA_INFO.get() {
-            for line in extra_info {
-                writeln!(f, "INFO {line:}")?;
-            }
-        }
-
-        for (n, file_name) in self.files.get_mapping().iter().enumerate() {
-            writeln!(f, "FILE {n} {file_name}")?;
-        }
-
-        for (n, function_name) in self.inline_origins.iter().enumerate() {
-            let function_name = if function_name.trim().is_empty() {
-                "<name omitted>"
-            } else {
-                function_name
-            };
-            writeln!(f, "INLINE_ORIGIN {n} {function_name}")?;
-        }
-
-        // Format the symbols in parallel, in batches to bound memory usage.
-        let symbols: Vec<_> = self.symbols.values().collect();
-        for batch in symbols.chunks(1 << 16) {
-            for chunk in utils::par_chunks(batch, |syms| {
-                syms.iter().fold(String::new(), |mut out, sym| {
-                    let _ = write!(out, "{sym}");
-                    out
-                })
-            }) {
-                f.write_str(&chunk)?;
-            }
-        }
-
-        write!(f, "{}", self.stack)?;
-
-        Ok(())
-    }
 }
 
 fn get_stack_info(pdb: Option<&Object>, pe: Option<&Object>) -> String {
@@ -306,7 +258,52 @@ impl ObjectInfo {
     }
 
     pub fn dump<W: Write>(&self, mut writer: W) -> common::Result<()> {
-        write!(writer, "{self}")?;
+        writeln!(
+            writer,
+            "MODULE {} {} {} {}",
+            self.platform, self.cpu, self.debug_id, self.file_name
+        )?;
+
+        if let Some(code_id) = self.code_id.as_ref() {
+            let pe_name = self.pe_name.as_deref().unwrap_or_default();
+            let line = format!("INFO CODE_ID {code_id} {pe_name}");
+            writeln!(writer, "{}", line.trim())?;
+        }
+
+        if let Some(extra_info) = EXTRA_INFO.get() {
+            for line in extra_info {
+                writeln!(writer, "INFO {line:}")?;
+            }
+        }
+
+        for (n, file_name) in self.files.get_mapping().iter().enumerate() {
+            writeln!(writer, "FILE {n} {file_name}")?;
+        }
+
+        for (n, function_name) in self.inline_origins.iter().enumerate() {
+            let function_name = if function_name.trim().is_empty() {
+                "<name omitted>"
+            } else {
+                function_name
+            };
+            writeln!(writer, "INLINE_ORIGIN {n} {function_name}")?;
+        }
+
+        // Format the symbols in parallel, in batches to bound memory usage.
+        let symbols: Vec<_> = self.symbols.values().collect();
+        for batch in symbols.chunks(SYMBOLS_BATCH_SIZE) {
+            for chunk in utils::par_chunks(batch, |syms| {
+                syms.iter().fold(String::new(), |mut out, sym| {
+                    let _ = write!(out, "{sym}");
+                    out
+                })
+            }) {
+                writer.write_all(chunk.as_bytes())?;
+            }
+        }
+
+        write!(writer, "{}", self.stack)?;
+
         Ok(())
     }
 

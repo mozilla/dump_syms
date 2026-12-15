@@ -90,7 +90,7 @@ impl Collector {
 
     pub fn collect_function<'a>(
         &mut self,
-        fun: &Function<'a>,
+        fun: Function<'a>,
         source: &mut SourceFiles,
         inline_origins: &mut InlineOrigins<'a>,
         pending_names: &mut Vec<(u32, Name<'a>)>,
@@ -110,21 +110,19 @@ impl Collector {
 
         if self.collect_inlines {
             Self::collect_function_with_inlines_recursive(
-                fun,
+                &fun,
                 &mut lines,
                 source,
                 inline_origins,
                 0,
             );
         } else {
-            Self::collect_function_without_inlines(fun, &mut lines, source);
+            Self::collect_function_without_inlines(&fun, &mut lines, source);
         }
 
         // compute line length
         lines.finalize(fun.address as u32, fun.size as u32);
 
-        // The name is demangled later, in parallel, in `collect_functions`.
-        pending_names.push((fun.address as u32, fun.name.clone()));
         self.syms.insert(
             fun.address as u32,
             Symbol {
@@ -138,6 +136,8 @@ impl Collector {
                 source: lines,
             },
         );
+        // The name is demangled later, in parallel, in `collect_functions`.
+        pending_names.push((fun.address as u32, fun.name));
     }
 
     fn collect_function_without_inlines(
@@ -353,7 +353,7 @@ impl Collector {
         for fun in ds.functions() {
             match fun {
                 Ok(fun) => {
-                    self.collect_function(&fun, source, inline_origins, &mut pending_names);
+                    self.collect_function(fun, source, inline_origins, &mut pending_names);
                 }
                 Err(e) => {
                     error!("Function collection: {e:?}");
