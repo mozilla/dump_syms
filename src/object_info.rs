@@ -6,6 +6,7 @@
 use log::error;
 use std::collections::btree_map;
 use std::io::Write;
+use std::panic;
 use std::sync::Arc;
 use symbolic::cfi::AsciiCfiWriter;
 use symbolic::debuginfo::{FileFormat, Object};
@@ -100,7 +101,7 @@ impl ObjectInfo {
         let stack = std::thread::scope(|s| {
             let stack = s.spawn(|| get_stack_info(Some(main_object), pe_object));
             collector.collect_functions(&ds, &mut source, &mut inline_origins)?;
-            common::Result::Ok(stack.join().unwrap())
+            common::Result::Ok(stack.join().unwrap_or_else(|e| panic::resume_unwind(e)))
         })?;
 
         if let Object::Pe(pe) = &main_object {
