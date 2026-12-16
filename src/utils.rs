@@ -9,6 +9,7 @@ use std::cell::Cell;
 use std::fs::{self, File, Metadata};
 use std::io::{Cursor, Read};
 use std::ops::Deref;
+use std::panic;
 use std::path::{Component, Path, PathBuf};
 
 use crate::common;
@@ -288,7 +289,10 @@ pub fn par_chunks<T: Sync, R: Send>(items: &[T], f: impl Fn(&[T]) -> R + Sync) -
             .chunks(items.len().div_ceil(threads))
             .map(|chunk| s.spawn(move || f(chunk)))
             .collect();
-        handles.into_iter().map(|h| h.join().unwrap()).collect()
+        handles
+            .into_iter()
+            .map(|h| h.join().unwrap_or_else(|e| panic::resume_unwind(e)))
+            .collect()
     })
 }
 

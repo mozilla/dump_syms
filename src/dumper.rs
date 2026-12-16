@@ -7,6 +7,7 @@ use hashbrown::HashMap;
 use log::{error, info};
 use std::fmt;
 use std::fs;
+use std::panic;
 use std::path::{Path, PathBuf};
 use std::str::FromStr;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -375,18 +376,23 @@ fn run_jobs<T: Sync>(items: &[T], num_jobs: usize, f: impl Fn(&T) -> common::Res
     let next = AtomicUsize::new(0);
 
     thread::scope(|s| {
-        for i in 0..num_jobs {
-            thread::Builder::new()
-                .name(format!("dump-syms {i}"))
-                .spawn_scoped(s, || {
-                    utils::set_max_threads(threads_per_job);
-                    while let Some(item) = items.get(next.fetch_add(1, Ordering::Relaxed)) {
-                        if let Err(e) = f(item) {
-                            error!("{e}");
+        let handles: Vec<_> = (0..num_jobs)
+            .map(|i| {
+                thread::Builder::new()
+                    .name(format!("dump-syms {i}"))
+                    .spawn_scoped(s, || {
+                        utils::set_max_threads(threads_per_job);
+                        while let Some(item) = items.get(next.fetch_add(1, Ordering::Relaxed)) {
+                            if let Err(e) = f(item) {
+                                error!("{e}");
+                            }
                         }
-                    }
-                })
-                .unwrap();
+                    })
+                    .unwrap()
+            })
+            .collect();
+        for h in handles {
+            h.join().unwrap_or_else(|e| panic::resume_unwind(e));
         }
     });
 }
