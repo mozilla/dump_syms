@@ -128,7 +128,7 @@ fn get_pdb_object_info(
         Some((pe_name, pe_buf)) => (Some(pe_name), Some(pe_buf)),
         None => (None, None),
     };
-    let pe = pe_buf.as_deref().map(|buf| PeObject::parse(buf).unwrap());
+    let pe = pe_buf.as_deref().map(PeObject::parse).transpose()?;
 
     ObjectInfo::from_pdb(
         pdb,
@@ -229,7 +229,9 @@ fn store(output: &Output, check_cfi: bool, object_info: &ObjectInfo) -> common::
     };
 
     if let Some(store) = store {
-        fs::create_dir_all(store.parent().unwrap())?;
+        if let Some(parent) = store.parent() {
+            fs::create_dir_all(parent)?;
+        }
 
         let fo = FileOutput::Path(store);
         let output = get_writer_for_sym(&fo);

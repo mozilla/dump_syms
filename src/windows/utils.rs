@@ -42,7 +42,7 @@ fn os_specific_try_to_find_pdb(path: &Path, pdb_filename: &str) -> (Option<Vec<u
     let pdb_filename = pdb_filename.replace('\\', "/");
     let pdb_path = Path::new(&pdb_filename);
     if let Some(file_name) = pdb_path.file_name() {
-        let pdb_name = file_name.to_str().unwrap().to_string();
+        let pdb_name = file_name.to_string_lossy().into_owned();
         if pdb_path.is_file() {
             (Some(utils::read_file(pdb_path)), pdb_name)
         } else {
