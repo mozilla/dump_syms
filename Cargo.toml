@@ -67,7 +67,8 @@ lto = "thin"
 name = "dump"
 harness = false
 
-# Lints from clippy::pedantic and clippy::nursery that are worth enforcing here.
+# Lints from clippy::pedantic, clippy::nursery and clippy::restriction that are
+# worth enforcing here. unwrap_used is allowed in the tests (see clippy.toml).
 [lints.clippy]
 cloned_instead_of_copied = "warn"
 format_collect = "warn"
@@ -83,3 +84,4 @@ ref_option = "warn"
 semicolon_if_nothing_returned = "warn"
 undocumented_unsafe_blocks = "warn"
 uninlined_format_args = "warn"
+unwrap_used = "warn"
