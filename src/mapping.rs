@@ -284,9 +284,7 @@ impl PathMappings {
                 }
             }
 
-            for m in no_files.drain(..) {
-                out.push(m);
-            }
+            out.extend(no_files);
         }
 
         Ok(())
