@@ -66,7 +66,7 @@ struct Action {
 struct PathMappingGenerator {
     re: Regex,
     actions: Vec<Action>,
-    mapping: Vec<u8>,
+    mapping: String,
     files: HashSet<String>,
 }
 
@@ -86,23 +86,24 @@ impl PathMappingGenerator {
         files: HashSet<String>,
     ) -> common::Result<Self> {
         let re = Regex::new(re)?;
-        let mapping = mapping.as_bytes().to_vec();
+        let mapping = mapping.to_string();
 
         let mut chunk_start = 0;
         let mut chunk_end = 0;
         let mut open = false;
         let mut actions = Vec::new();
 
-        for (i, c) in mapping.iter().enumerate() {
-            if *c == b'{' {
+        // The offsets are the ones of the ASCII braces, so they're on char
+        // boundaries.
+        for (i, c) in mapping.bytes().enumerate() {
+            if c == b'{' {
                 chunk_end = i;
                 open = true;
-            } else if *c == b'}' {
+            } else if c == b'}' {
                 if !open {
                     continue;
                 }
                 let action = &mapping[chunk_end + 1..i];
-                let action = std::str::from_utf8(action).unwrap();
                 let action = if action == "DIGEST" {
                     ActionKind::Digest(true)
                 } else if action == "digest" {
@@ -143,34 +144,33 @@ impl PathMappingGenerator {
     pub(crate) fn apply(&self, file: &Path, file_str: &str) -> common::Result<Option<String>> {
         if self.files.is_empty() || self.files.contains(file_str) {
             if let Some(caps) = self.re.captures(file_str) {
-                let mut buf = Vec::with_capacity(self.mapping.len() * 3);
+                let mut buf = String::with_capacity(self.mapping.len() * 3);
                 for action in self.actions.iter() {
-                    buf.extend_from_slice(&self.mapping[action.start..action.end]);
+                    buf.push_str(&self.mapping[action.start..action.end]);
                     match action.kind {
                         ActionKind::Group(group) => {
                             if let Some(group) = caps.get(group) {
                                 let group = group.as_str();
 
                                 if cfg!(windows) {
-                                    let group = group.replace('\\', "/");
-                                    buf.extend_from_slice(group.as_bytes());
+                                    buf.push_str(&group.replace('\\', "/"));
                                 } else {
-                                    buf.extend_from_slice(group.as_bytes());
+                                    buf.push_str(group);
                                 }
                             } else {
                                 return Ok(None);
                             }
                         }
                         ActionKind::MappingVar(ref val) => {
-                            buf.extend_from_slice(val.as_bytes());
+                            buf.push_str(val);
                         }
                         ActionKind::Digest(uppercase) => {
-                            buf.extend_from_slice(get_digest(file, uppercase)?.as_bytes());
+                            buf.push_str(&get_digest(file, uppercase)?);
                         }
                         ActionKind::None => {}
                     }
                 }
-                return Ok(Some(unsafe { String::from_utf8_unchecked(buf) }));
+                return Ok(Some(buf));
             }
         }
         Ok(None)
@@ -377,5 +377,23 @@ mod tests {
         for (path, expected) in files {
             assert_eq!(mappings.map(path).unwrap().unwrap(), expected.to_string())
         }
+    }
+
+    #[test]
+    fn test_path_mapping_generator_non_ascii() {
+        let mut vars_map = HashMap::default();
+        vars_map.insert("révision".to_string(), "é".to_string());
+
+        let p = PathMappingGenerator::new(
+            r"test_data/(.*)",
+            "https://sourcé/{révision}/ü{1}ö",
+            &vars_map,
+            HashSet::default(),
+        )
+        .unwrap();
+        let file = "test_data/linux/bäsic.cpp";
+        let s = p.apply(Path::new(file), file).unwrap().unwrap();
+
+        assert_eq!(s, "https://sourcé/é/ülinux/bäsic.cppö");
     }
 }
