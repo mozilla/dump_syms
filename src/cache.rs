@@ -33,7 +33,7 @@ struct Job {
 
 impl Job {
     fn new(cache: Option<PathBuf>, url: String) -> common::Result<Self> {
-        anyhow::ensure!(Url::parse(&url).is_ok(), "Invalid url: {}", url);
+        anyhow::ensure!(Url::parse(&url).is_ok(), "Invalid url: {url}");
         Ok(Self { cache, url })
     }
 }

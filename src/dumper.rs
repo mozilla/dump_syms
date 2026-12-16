@@ -261,7 +261,7 @@ fn get_from_id(
         return if let Some(buf) = buf {
             Ok((utils::FileBuf::Owned(buf), filename))
         } else {
-            anyhow::bail!("Impossible to get file {} with id {}", filename, id)
+            anyhow::bail!("Impossible to get file {filename} with id {id}")
         };
     }
 
