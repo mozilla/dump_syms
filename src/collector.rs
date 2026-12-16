@@ -40,7 +40,7 @@ pub struct Collector {
 
 impl Collector {
     #[allow(dead_code)]
-    fn debug_function(fun: &Function, level: String) {
+    fn debug_function(fun: &Function, level: &str) {
         println!("{}Name: {}", level, fun.name.as_str());
         println!("{}Address: 0x{:x}", level, fun.address);
         println!("{}Size: 0x{:x}", level, fun.size);
@@ -49,7 +49,7 @@ impl Collector {
         }
         println!("{level}Inlinees:");
         for f in fun.inlinees.iter() {
-            Self::debug_function(f, "  ".to_string() + &level);
+            Self::debug_function(f, &("  ".to_string() + level));
         }
         println!();
     }
