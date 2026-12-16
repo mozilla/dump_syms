@@ -3,9 +3,11 @@
 // http://opensource.org/licenses/MIT>, at your option. This file may not be
 // copied, modified, or distributed except according to those terms.
 
+use anyhow::Context;
 use cab::Cabinet;
 use memmap2::Mmap;
 use std::cell::Cell;
+use std::ffi::OsStr;
 use std::fs::{self, File, Metadata};
 use std::io::{Cursor, Read};
 use std::ops::Deref;
@@ -72,7 +74,7 @@ pub(crate) fn get_base(file_name: &str) -> PathBuf {
     // the xul.pdb represents the base
     let mut path = PathBuf::from(file_name);
     if let Some(e) = path.extension() {
-        let e = e.to_str().unwrap().to_lowercase();
+        let e = e.to_string_lossy().to_lowercase();
         match e.as_str() {
             "pd_" => {
                 path.set_extension("pdb");
@@ -170,7 +172,9 @@ pub fn read_cabinet(buf: Vec<u8>, path: PathBuf) -> Option<Vec<u8>> {
 }
 
 fn get_corrected_path(path: PathBuf) -> PathBuf {
-    let e = path.extension().unwrap().to_str().unwrap();
+    let Some(e) = path.extension().and_then(OsStr::to_str) else {
+        return path;
+    };
     if e.starts_with("pd") {
         path.with_extension("pdb")
     } else if e.starts_with("dl") {
@@ -187,12 +191,12 @@ fn get_corrected_path(path: PathBuf) -> PathBuf {
 fn get_cabinet_files(cab: &Cabinet<Cursor<&Vec<u8>>>, path: PathBuf) -> Option<(String, usize)> {
     // Try to find in the cabinet the same path with pdb extension
     let path = get_corrected_path(path);
-    let file_name = path.file_name().unwrap();
+    let file_name = path.file_name()?;
     for folder in cab.folder_entries() {
         for file in folder.file_entries() {
             let file_size = file.uncompressed_size() as usize;
             let path = PathBuf::from(file.name());
-            if path.file_name().unwrap() == file_name {
+            if path.file_name() == Some(file_name) {
                 return Some((file.name().to_string(), file_size));
             }
         }
@@ -230,17 +234,20 @@ pub fn normalize_path<P: AsRef<Path>>(path: P) -> PathBuf {
 }
 
 pub fn get_filename(path: &Path) -> String {
-    path.file_name().unwrap().to_str().unwrap().to_string()
+    path.file_name()
+        .unwrap_or(path.as_os_str())
+        .to_string_lossy()
+        .into_owned()
 }
 
 pub fn read<P: AsRef<Path>>(path: P) -> common::Result<Vec<u8>> {
     let file_size = fs::metadata(&path)?.len() as usize;
     let mut file = File::open(&path)
-        .unwrap_or_else(|_| panic!("Unable to open the file {}", path.as_ref().display()));
+        .with_context(|| format!("Unable to open the file {}", path.as_ref().display()))?;
 
     let mut buf = Vec::with_capacity(file_size + 1);
     file.read_to_end(&mut buf)
-        .unwrap_or_else(|_| panic!("Unable to read the file {}", path.as_ref().display()));
+        .with_context(|| format!("Unable to read the file {}", path.as_ref().display()))?;
 
     Ok(buf)
 }

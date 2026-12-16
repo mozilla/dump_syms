@@ -25,7 +25,7 @@ impl ObjectInfo {
         // and if several then we use arch (by default it's compile-time arch).
         let archive = Archive::parse(buf)?;
         let object = if archive.object_count() == 1 {
-            archive.object_by_index(0).unwrap()
+            archive.object_by_index(0)?
         } else {
             archive
                 .objects()
@@ -58,8 +58,8 @@ pub fn print_macho_architectures(buf: &[u8], file_name: String) -> common::Resul
     let archive = Archive::parse(buf)?;
     let archs = archive
         .objects()
-        .map(|o| o.unwrap().arch().name())
-        .collect::<Vec<_>>();
+        .map(|o| o.map(|o| o.arch().name()))
+        .collect::<Result<Vec<_>, _>>()?;
     println!(
         "{} contains the following architecture{}:",
         file_name,

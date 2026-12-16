@@ -44,7 +44,7 @@ fn correct_path(path: &str) -> String {
         _ => return path.to_string(),
     };
     if let Some(stripped_pah) = path.strip_prefix('~') {
-        format!("{}{}", home.to_str().unwrap(), stripped_pah)
+        format!("{}{}", home.display(), stripped_pah)
     } else {
         path.to_string()
     }
