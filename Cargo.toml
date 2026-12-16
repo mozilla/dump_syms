@@ -25,7 +25,7 @@ bitflags = "2"
 cab = "0.6"
 clap = { version = "4", optional = true, features = ["cargo"] }
 crossbeam = "0.8"
-dirs = "6"
+dirs = "7"
 futures = { version = "0.3", optional = true }
 goblin = "0.10" # Keep in sync with symbolic-debuginfo
 hashbrown = { version = "0.17", features = ["serde"] }
