@@ -88,7 +88,7 @@ impl ObjectInfo {
         let mut inline_origins = InlineOrigins::default();
         let debug_id = format!("{}", main_object.debug_id().breakpad());
         let code_id = pe_object
-            .and_then(|o| o.code_id())
+            .and_then(Object::code_id)
             .or_else(|| main_object.code_id())
             .map(|c| c.as_str().to_string().to_uppercase());
         let cpu = main_object.arch().name();

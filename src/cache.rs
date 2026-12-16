@@ -52,7 +52,7 @@ fn correct_path(path: &str) -> String {
 
 fn parse_srv(path: &str) -> Option<SymbolServer> {
     // srv*symbolstore, or srv*localsymbolcache*symbolstore
-    let parts: Vec<_> = path.split('*').map(|p| p.trim()).collect();
+    let parts: Vec<_> = path.split('*').map(str::trim).collect();
     if parts.is_empty() || parts[0].to_lowercase() != "srv" {
         return None;
     }
