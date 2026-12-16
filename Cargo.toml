@@ -69,6 +69,7 @@ harness = false
 # Lints from clippy::pedantic and clippy::nursery that are worth enforcing here.
 [lints.clippy]
 cloned_instead_of_copied = "warn"
+format_collect = "warn"
 implicit_clone = "warn"
 iter_with_drain = "warn"
 manual_assert = "warn"
