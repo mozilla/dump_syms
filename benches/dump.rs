@@ -12,7 +12,7 @@
 
 use std::path::{Path, PathBuf};
 
-use divan::{black_box, Bencher};
+use divan::{Bencher, black_box};
 use dump_syms::object_info::ObjectInfo;
 use dump_syms::platform::Platform;
 use dump_syms::utils;
