@@ -3,14 +3,13 @@
 // http://opensource.org/licenses/MIT>, at your option. This file may not be
 // copied, modified, or distributed except according to those terms.
 
-use crossbeam::channel::{bounded, Receiver, Sender};
 use hashbrown::HashMap;
 use log::{error, info};
 use std::fmt;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::str::FromStr;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread;
 use symbolic::common::{Arch, UnknownArchError};
@@ -368,120 +367,53 @@ fn get_arch(config: &Config) -> Result<Arch, UnknownArchError> {
     }
 }
 
-#[allow(clippy::large_enum_variant)]
-enum JobType {
-    Get,
-    Dump(ObjectInfo),
-}
-
-struct JobItem {
-    file: String,
-    typ: JobType,
-    mapping: Option<Arc<PathMappings>>,
-    collect_inlines: bool,
-}
-
-fn send_store_jobs(
-    sender: &Sender<Option<JobItem>>,
-    results: &mut HashMap<String, ObjectInfo>,
-    num_threads: usize,
-    output: Output,
-    check_cfi: bool,
-    collect_inlines: bool,
+/// Runs `f` on each item on `num_jobs` threads, which share the cores.
+/// The threads stop at the first error: it's returned and the other errors
+/// are logged.
+fn run_jobs<T: Sync>(
+    items: &[T],
+    num_jobs: usize,
+    f: impl Fn(&T) -> common::Result<()> + Sync,
 ) -> common::Result<()> {
-    if results.len() == 1 {
-        let (_, d) = results.drain().take(1).next().unwrap();
-        self::store(&output, check_cfi, &d)?;
-    } else {
-        for (_, d) in results.drain() {
-            sender
-                .send(Some(JobItem {
-                    file: "".to_string(),
-                    typ: JobType::Dump(d),
-                    mapping: None,
-                    collect_inlines,
-                }))
-                .unwrap();
-        }
-    }
+    let num_jobs = num_jobs.clamp(1, items.len().max(1));
+    let threads_per_job = thread::available_parallelism().map_or(1, |n| n.get()) / num_jobs;
+    let next = AtomicUsize::new(0);
+    let failed = AtomicBool::new(false);
 
-    poison_queue(sender, num_threads);
-    Ok(())
-}
+    let errors: Vec<_> = thread::scope(|s| {
+        let handles: Vec<_> = (0..num_jobs)
+            .map(|i| {
+                thread::Builder::new()
+                    .name(format!("dump-syms {i}"))
+                    .spawn_scoped(s, || -> common::Result<()> {
+                        utils::set_max_threads(threads_per_job);
+                        while !failed.load(Ordering::Relaxed) {
+                            let Some(item) = items.get(next.fetch_add(1, Ordering::Relaxed)) else {
+                                break;
+                            };
+                            f(item).inspect_err(|_| failed.store(true, Ordering::Relaxed))?;
+                        }
+                        Ok(())
+                    })
+                    .unwrap()
+            })
+            .collect();
+        handles
+            .into_iter()
+            .filter_map(|h| h.join().unwrap().err())
+            .collect()
+    });
 
-fn poison_queue(sender: &Sender<Option<JobItem>>, num_threads: usize) {
-    // Poison the receiver.
-    for _ in 0..num_threads {
-        sender.send(None).unwrap();
-    }
-}
-
-#[allow(clippy::too_many_arguments)]
-fn consumer(
-    arch: Arch,
-    sender: Sender<Option<JobItem>>,
-    receiver: Receiver<Option<JobItem>>,
-    results: Arc<Mutex<HashMap<String, ObjectInfo>>>,
-    counter: Arc<AtomicUsize>,
-    num_threads: usize,
-    output: Output,
-    check_cfi: bool,
-) -> common::Result<()> {
-    while let Ok(job) = receiver.recv() {
-        if job.is_none() {
-            return Ok(());
-        }
-
-        let JobItem {
-            file,
-            typ,
-            mapping,
-            collect_inlines,
-        } = job.unwrap();
-
-        match typ {
-            JobType::Get => {
-                let path = PathBuf::from(file);
-                let filename = utils::get_filename(&path);
-                let buf = utils::read_file_mapped(&path);
-
-                let info =
-                    get_object_info(&buf, &path, &filename, mapping, arch, None, collect_inlines)?;
-
-                let mut results = results.lock().unwrap();
-                let info = if let Some(prev) = results.remove(info.get_debug_id()) {
-                    ObjectInfo::merge(info, prev).inspect_err(|_e| {
-                        poison_queue(&sender, num_threads);
-                    })?
-                } else {
-                    info
-                };
-                results.insert(info.get_debug_id().to_string(), info);
+    let mut errors = errors.into_iter();
+    match errors.next() {
+        Some(first) => {
+            for e in errors {
+                error!("{e}");
             }
-            JobType::Dump(d) => {
-                self::store(&output, check_cfi, &d)?;
-                continue;
-            }
+            Err(first)
         }
-
-        if counter.load(Ordering::SeqCst) == 1 {
-            // it was the last file: so we just have to add jobs to dump & store
-            // and then poison the queue
-            let mut results = results.lock().unwrap();
-            send_store_jobs(
-                &sender,
-                &mut results,
-                num_threads,
-                output.clone(),
-                check_cfi,
-                collect_inlines,
-            )?;
-        } else {
-            counter.fetch_sub(1, Ordering::SeqCst);
-        }
+        None => Ok(()),
     }
-
-    Ok(())
 }
 
 pub fn several_files(config: &Config, filenames: &[&str]) -> common::Result<()> {
@@ -493,54 +425,36 @@ pub fn several_files(config: &Config, filenames: &[&str]) -> common::Result<()> 
     )?
     .map(Arc::new);
     let arch = get_arch(config)?;
-    let results = Arc::new(Mutex::new(HashMap::default()));
-    let num_jobs = config.num_jobs.min(filenames.len());
-    let counter = Arc::new(AtomicUsize::new(filenames.len()));
 
-    let (sender, receiver) = bounded(num_jobs + 1);
+    // Parse all the files first, merging the ones with the same debug id
+    // (e.g. a stripped binary and its debug file).
+    let results = Mutex::new(HashMap::<String, ObjectInfo>::default());
+    run_jobs(filenames, config.num_jobs, |file| {
+        let path = PathBuf::from(file);
+        let filename = utils::get_filename(&path);
+        let buf = utils::read_file_mapped(&path);
 
-    // The jobs share the cores.
-    let threads_per_job = thread::available_parallelism().map_or(1, |n| n.get()) / num_jobs.max(1);
+        let info = get_object_info(
+            &buf,
+            &path,
+            &filename,
+            file_mapping.clone(),
+            arch,
+            None,
+            config.emit_inlines,
+        )?;
 
-    let mut receivers = Vec::with_capacity(num_jobs);
-    for i in 0..num_jobs {
-        let sender = sender.clone();
-        let receiver = receiver.clone();
-        let results = Arc::clone(&results);
-        let counter = Arc::clone(&counter);
-        let output = config.output.clone();
+        let mut results = results.lock().unwrap();
+        let info = match results.remove(info.get_debug_id()) {
+            Some(prev) => ObjectInfo::merge(info, prev)?,
+            None => info,
+        };
+        results.insert(info.get_debug_id().to_string(), info);
+        Ok(())
+    })?;
 
-        let check_cfi = config.check_cfi;
-
-        let t = thread::Builder::new()
-            .name(format!("dump-syms {i}"))
-            .spawn(move || {
-                utils::set_max_threads(threads_per_job);
-                consumer(
-                    arch, sender, receiver, results, counter, num_jobs, output, check_cfi,
-                )
-            })
-            .unwrap();
-
-        receivers.push(t);
-    }
-
-    for f in filenames {
-        sender
-            .send(Some(JobItem {
-                file: f.to_string(),
-                typ: JobType::Get,
-                mapping: file_mapping.clone(),
-                collect_inlines: config.emit_inlines,
-            }))
-            .unwrap();
-    }
-
-    for receiver in receivers {
-        if let Err(e) = receiver.join().unwrap() {
-            error!("{e}");
-        }
-    }
-
-    Ok(())
+    let results: Vec<_> = results.into_inner().unwrap().into_values().collect();
+    run_jobs(&results, config.num_jobs, |info| {
+        store(&config.output, config.check_cfi, info)
+    })
 }

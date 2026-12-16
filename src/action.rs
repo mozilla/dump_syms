@@ -309,4 +309,47 @@ mod tests {
 
         assert!(res.is_err())
     }
+
+    /// Runs the action on another thread, failing if it doesn't finish in time
+    /// rather than hanging the test suite.
+    fn action_with_timeout(config: Config<'static>, files: Vec<String>) -> common::Result<()> {
+        let (sender, receiver) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let files: Vec<_> = files.iter().map(String::as_str).collect();
+            sender.send(Action::Dump(config).action(&files)).unwrap();
+        });
+        receiver
+            .recv_timeout(std::time::Duration::from_secs(60))
+            .expect("the dump is stuck")
+    }
+
+    #[test]
+    fn test_several_files_with_a_corrupted_one() {
+        let tmp_dir = Builder::new().prefix("corrupted").tempdir().unwrap();
+        let corrupted = tmp_dir.path().join("corrupted.so");
+        std::fs::write(&corrupted, b"\x7fELF this is not an ELF file").unwrap();
+
+        let mut config = make_config(&tmp_dir.path().join("output.sym"));
+        config.num_jobs = 2;
+        let files = vec![
+            corrupted.to_str().unwrap().to_string(),
+            "./test_data/linux/basic.full".to_string(),
+            "./test_data/windows/basic64.pdb".to_string(),
+        ];
+
+        assert!(action_with_timeout(config, files).is_err());
+    }
+
+    #[test]
+    fn test_several_files_with_one_job() {
+        let tmp_dir = Builder::new().prefix("one_job").tempdir().unwrap();
+        let config = make_config(&tmp_dir.path().join("output.sym"));
+        let files = vec![
+            "./test_data/linux/basic.full".to_string(),
+            "./test_data/windows/basic64.pdb".to_string(),
+            "./test_data/windows/basic32-min.pdb".to_string(),
+        ];
+
+        action_with_timeout(config, files).unwrap();
+    }
 }
