@@ -292,15 +292,12 @@ impl PathMappings {
 
     pub(crate) fn map<P: AsRef<Path>>(&self, file: P) -> common::Result<Option<String>> {
         let file = file.as_ref();
-        let file_str = match file.to_str() {
-            Some(f) => f,
-            None => {
-                warn!(
-                    "The path {} is not a valid UTF-8 string so cannot find a mapping for it.",
-                    file.to_string_lossy()
-                );
-                return Ok(None);
-            }
+        let Some(file_str) = file.to_str() else {
+            warn!(
+                "The path {} is not a valid UTF-8 string so cannot find a mapping for it.",
+                file.to_string_lossy()
+            );
+            return Ok(None);
         };
 
         #[cfg(windows)]

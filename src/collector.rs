@@ -483,9 +483,8 @@ impl Collector {
         };
 
         for function in exception_data.into_iter().filter_map(Result::ok) {
-            let size = match function.end_address.checked_sub(function.begin_address) {
-                Some(size) => size,
-                None => continue,
+            let Some(size) = function.end_address.checked_sub(function.begin_address) else {
+                continue;
             };
 
             if self.syms.is_inside_symbol(function.begin_address) {
