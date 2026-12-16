@@ -115,7 +115,7 @@ pub(super) fn add_executable_section_symbols(
                     let section_name = elf.shdr_strtab.get_at(header.sh_name).unwrap_or("unknown");
                     let symbol_name = format!("<{section_name} ELF section in {name}>");
                     let rva = header.sh_addr as u32;
-                    syms.entry(rva).or_insert(Symbol {
+                    syms.entry(rva).or_insert_with(|| Symbol {
                         name: symbol_name,
                         is_public: true,
                         is_multiple: false,
@@ -151,7 +151,7 @@ fn append_dummy_symbol_pe_pdb(mut syms: Symbols, name: &str) -> Symbols {
         format!("<unknown in {name}>")
     };
 
-    syms.entry(rva).or_insert(Symbol {
+    syms.entry(rva).or_insert_with(|| Symbol {
         name,
         is_public: true,
         is_multiple: false,
