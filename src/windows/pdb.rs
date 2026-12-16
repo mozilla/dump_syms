@@ -161,7 +161,7 @@ mod tests {
         func.lines().for_each(|l| {
             let line = l.unwrap();
             if line.line >= 0x00f0_0000 {
-                res.last_mut().unwrap().size += line.size
+                res.last_mut().unwrap().size += line.size;
             } else {
                 res.push(line);
             }
