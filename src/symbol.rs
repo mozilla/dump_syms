@@ -166,14 +166,14 @@ pub(super) fn get_compressed_minidebuginfo(object: &Object) -> Option<Vec<u8>> {
     let object = goblin::Object::parse(data);
     if let Ok(goblin::Object::Elf(elf)) = object {
         for header in elf.section_headers {
-            if let Some(section_name) = elf.shdr_strtab.get_at(header.sh_name) {
-                if section_name == ".gnu_debugdata" {
-                    let (start, length) = (header.sh_offset as usize, header.sh_size as usize);
-                    let mut buf: &[u8] = &data[start..(start + length)];
-                    let mut out: Vec<u8> = Vec::new();
-                    lzma_rs::xz_decompress(&mut buf, &mut out).ok()?;
-                    return Some(out);
-                }
+            if let Some(section_name) = elf.shdr_strtab.get_at(header.sh_name)
+                && section_name == ".gnu_debugdata"
+            {
+                let (start, length) = (header.sh_offset as usize, header.sh_size as usize);
+                let mut buf: &[u8] = &data[start..(start + length)];
+                let mut out: Vec<u8> = Vec::new();
+                lzma_rs::xz_decompress(&mut buf, &mut out).ok()?;
+                return Some(out);
             }
         }
     }
@@ -212,31 +212,31 @@ impl ParsedWinFuncName {
         // > In a 64-bit environment, C or extern "C" functions are only decorated when using the __vectorcall calling convention."
 
         // Parse __vectorcall.
-        if let Some((name, param_size)) = c_decorated_name.rsplit_once("@@") {
-            if let Ok(param_size) = param_size.parse::<u32>() {
+        if let Some((name, param_size)) = c_decorated_name.rsplit_once("@@")
+            && let Ok(param_size) = param_size.parse::<u32>()
+        {
+            return Self {
+                name: name.to_string(),
+                param_size: Some(param_size),
+            };
+        }
+
+        // Parse the other three.
+        if !c_decorated_name.is_empty()
+            && let ("@" | "_", rest) = c_decorated_name.split_at(1)
+        {
+            if let Some((name, param_size)) = rest.rsplit_once('@')
+                && let Ok(param_size) = param_size.parse::<u32>()
+            {
+                // __stdcall or __fastcall
                 return Self {
                     name: name.to_string(),
                     param_size: Some(param_size),
                 };
             }
-        }
-
-        // Parse the other three.
-        if !c_decorated_name.is_empty() {
-            if let ("@" | "_", rest) = c_decorated_name.split_at(1) {
-                if let Some((name, param_size)) = rest.rsplit_once('@') {
-                    if let Ok(param_size) = param_size.parse::<u32>() {
-                        // __stdcall or __fastcall
-                        return Self {
-                            name: name.to_string(),
-                            param_size: Some(param_size),
-                        };
-                    }
-                }
-                if &c_decorated_name[0..1] == "_" {
-                    // __cdecl
-                    return Self::name_only(rest.to_string());
-                }
+            if &c_decorated_name[0..1] == "_" {
+                // __cdecl
+                return Self::name_only(rest.to_string());
             }
         }
 

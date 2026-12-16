@@ -105,21 +105,21 @@ impl ObjectInfo {
             common::Result::Ok(stack.join().unwrap_or_else(|e| panic::resume_unwind(e)))
         })?;
 
-        if let Object::Pe(pe) = &main_object {
-            if let Some(exception_data) = pe.exception_data() {
-                collector.collect_placeholder_functions(
-                    exception_data,
-                    pe_file_name.unwrap_or(main_file_name),
-                );
-            }
+        if let Object::Pe(pe) = &main_object
+            && let Some(exception_data) = pe.exception_data()
+        {
+            collector.collect_placeholder_functions(
+                exception_data,
+                pe_file_name.unwrap_or(main_file_name),
+            );
         }
 
         collector.collect_publics(main_object);
 
-        if let Some(buf) = super::symbol::get_compressed_minidebuginfo(main_object) {
-            if let Ok(o) = Object::parse(&buf) {
-                collector.collect_publics(&o);
-            }
+        if let Some(buf) = super::symbol::get_compressed_minidebuginfo(main_object)
+            && let Ok(o) = Object::parse(&buf)
+        {
+            collector.collect_publics(&o);
         }
 
         let symbols = super::symbol::add_executable_section_symbols(

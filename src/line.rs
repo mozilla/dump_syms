@@ -221,10 +221,10 @@ impl Lines {
             .zip(lens.iter())
             .for_each(|(line, len)| line.len = *len);
 
-        if let Some(function_end_rva) = sym_rva.checked_add(sym_len) {
-            if last.rva < function_end_rva {
-                last.len = function_end_rva - last.rva;
-            }
+        if let Some(function_end_rva) = sym_rva.checked_add(sym_len)
+            && last.rva < function_end_rva
+        {
+            last.len = function_end_rva - last.rva;
         }
     }
 

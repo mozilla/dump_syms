@@ -120,12 +120,11 @@ fn copy_in_cache(path: Option<PathBuf>, data: &[u8]) -> bool {
         return true;
     };
 
-    if let Some(parent) = path.parent() {
-        if !parent.exists() {
-            fs::create_dir_all(parent).unwrap_or_else(|_| {
-                panic!("Unable to create cache directory {}", parent.display())
-            });
-        }
+    if let Some(parent) = path.parent()
+        && !parent.exists()
+    {
+        fs::create_dir_all(parent)
+            .unwrap_or_else(|_| panic!("Unable to create cache directory {}", parent.display()));
     }
 
     let output = File::create(&path)
