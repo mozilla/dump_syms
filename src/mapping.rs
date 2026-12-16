@@ -375,7 +375,7 @@ mod tests {
         ];
 
         for (path, expected) in files {
-            assert_eq!(mappings.map(path).unwrap().unwrap(), expected.to_string())
+            assert_eq!(mappings.map(path).unwrap().unwrap(), expected.to_string());
         }
     }
 

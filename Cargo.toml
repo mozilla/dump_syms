@@ -66,3 +66,7 @@ lto = "thin"
 [[bench]]
 name = "dump"
 harness = false
+
+# Lints from clippy::pedantic and clippy::nursery that are worth enforcing here.
+[lints.clippy]
+semicolon_if_nothing_returned = "warn"
