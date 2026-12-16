@@ -319,30 +319,11 @@ pub(crate) fn push_hex(out: &mut Vec<u8>, n: u32) {
     out.extend_from_slice(&buf[i..]);
 }
 
-/// Appends the decimal representation of `n` to `out`, like `{}`.
-#[inline]
-pub(crate) fn push_dec(out: &mut Vec<u8>, n: u32) {
-    let mut buf = [0u8; 10];
-    let mut i = buf.len();
-    let mut n = n;
-    loop {
-        i -= 1;
-        buf[i] = b'0' + (n % 10) as u8;
-        n /= 10;
-        if n == 0 {
-            break;
-        }
-    }
-    out.extend_from_slice(&buf[i..]);
-}
-
 #[test]
-fn test_push_hex_dec() {
+fn test_push_hex() {
     for n in [0, 1, 9, 10, 15, 16, 255, 4096, 123_456_789, u32::MAX] {
         let mut out = Vec::new();
         push_hex(&mut out, n);
-        out.push(b' ');
-        push_dec(&mut out, n);
-        assert_eq!(String::from_utf8(out).unwrap(), format!("{n:x} {n}"));
+        assert_eq!(String::from_utf8(out).unwrap(), format!("{n:x}"));
     }
 }
