@@ -8,6 +8,8 @@
 //! Input files are read before the measurement, so only parsing, symbol
 //! collection and formatting are measured, not disk I/O.
 
+#![allow(clippy::unwrap_used)]
+
 use std::path::{Path, PathBuf};
 
 use divan::{black_box, Bencher};
