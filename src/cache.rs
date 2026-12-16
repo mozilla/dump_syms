@@ -4,8 +4,8 @@
 // copied, modified, or distributed except according to those terms.
 
 use dirs::home_dir;
-use futures::{stream, StreamExt};
-use reqwest::{blocking, header::USER_AGENT, Client, StatusCode};
+use futures::{StreamExt, stream};
+use reqwest::{Client, StatusCode, blocking, header::USER_AGENT};
 use std::fs::{self, File};
 use std::io::{BufWriter, Read, Write};
 use std::path::{Path, PathBuf};

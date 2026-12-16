@@ -16,7 +16,7 @@ use super::source::{SourceFiles, SourceMap};
 use super::symbol::{ContainsSymbol, Symbols};
 use crate::collector::Collector;
 use crate::common::{self, EXTRA_INFO};
-use crate::inline_origins::{merge_inline_origins, InlineOrigins};
+use crate::inline_origins::{InlineOrigins, merge_inline_origins};
 use crate::mapping::PathMappings;
 use crate::platform::Platform;
 use crate::utils;

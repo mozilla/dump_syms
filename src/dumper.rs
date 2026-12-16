@@ -17,7 +17,7 @@ use std::thread;
 use symbolic::common::{Arch, UnknownArchError};
 use symbolic::debuginfo::pdb::PdbObject;
 use symbolic::debuginfo::pe::PeObject;
-use symbolic::debuginfo::{peek, FileFormat};
+use symbolic::debuginfo::{FileFormat, peek};
 
 use crate::common;
 use crate::mapping::PathMappings;
