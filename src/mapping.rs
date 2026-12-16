@@ -256,7 +256,7 @@ impl PathMappings {
         if let Some(file) = file {
             let mut mappings = Mappings::new(file)?;
             for (k, v) in vars {
-                mappings.variables.insert(k.to_string(), v.to_string());
+                mappings.variables.insert(k.clone(), v.clone());
             }
 
             let mut no_files = Vec::new();
@@ -311,7 +311,7 @@ impl PathMappings {
         {
             let cache = self.cache.lock().unwrap();
             if let Some(cached) = cache.get(file_str) {
-                return Ok(Some(cached.to_string()));
+                return Ok(Some(cached.clone()));
             }
         }
 
