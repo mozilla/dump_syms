@@ -182,7 +182,7 @@ fn get_pe_pdb_object_info<'a>(
 
 fn get_pe_object_info(buf: &[u8], path: &Path, filename: &str) -> common::Result<ObjectInfo> {
     let pe = PeObject::parse(buf)
-        .unwrap_or_else(|_| panic!("Unable to parse the PE file {}", path.to_str().unwrap()));
+        .unwrap_or_else(|_| panic!("Unable to parse the PE file {}", path.display()));
     let pe = ObjectInfo::from_pe(filename, pe)?;
     Ok(pe)
 }
