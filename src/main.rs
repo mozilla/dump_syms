@@ -277,8 +277,7 @@ fn get_extra_info(matches: &clap::ArgMatches) {
             .map(|line| {
                 assert!(
                     INFO_LINE_RE.is_match(line),
-                    "Extra INFO line format is invalid: {}. Valid format is <UPPERCASE_KEYWORD> <string>",
-                    line
+                    "Extra INFO line format is invalid: {line}. Valid format is <UPPERCASE_KEYWORD> <string>"
                 );
                 line.to_owned()
             })
