@@ -5,9 +5,8 @@
 
 use std::path::PathBuf;
 
-use dump_syms::common;
 use dump_syms::mac::print_macho_architectures;
-use dump_syms::utils;
+use dump_syms::{common, utils};
 
 use dump_syms::dumper::{self, Config};
 
@@ -61,10 +60,8 @@ impl Action<'_> {
 mod tests {
 
     use regex::Regex;
-    use std::{
-        fs::{copy, read},
-        path::Path,
-    };
+    use std::fs::{copy, read};
+    use std::path::Path;
     use tempfile::Builder;
 
     use super::*;

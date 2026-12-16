@@ -1,0 +1,5 @@
+# Settings from the Google Rust style guide. They need a nightly rustfmt:
+# cargo +nightly fmt
+imports_granularity = "Module"
+hex_literal_case = "Lower"
+format_macro_matchers = true

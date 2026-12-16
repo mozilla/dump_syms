@@ -5,26 +5,21 @@
 
 use hashbrown::HashMap;
 use log::{error, info};
-use std::fmt;
-use std::fs;
 use std::num::NonZero;
-use std::panic;
 use std::path::{Path, PathBuf};
 use std::str::FromStr;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
-use std::thread;
+use std::{fmt, fs, panic, thread};
 use symbolic::common::{Arch, UnknownArchError};
 use symbolic::debuginfo::pdb::PdbObject;
 use symbolic::debuginfo::pe::PeObject;
 use symbolic::debuginfo::{FileFormat, peek};
 
-use crate::common;
 use crate::mapping::PathMappings;
 use crate::object_info::ObjectInfo;
 use crate::platform::Platform;
-use crate::utils;
-use crate::windows;
+use crate::{common, utils, windows};
 
 /// Different locations for file output
 #[derive(Clone)]

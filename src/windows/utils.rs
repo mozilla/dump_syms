@@ -4,7 +4,8 @@
 // copied, modified, or distributed except according to those terms.
 
 use std::path::Path;
-use symbolic::{common::DebugId, debuginfo::pe::PeObject};
+use symbolic::common::DebugId;
+use symbolic::debuginfo::pe::PeObject;
 
 #[cfg(feature = "http")]
 use crate::cache::{self, SymbolServer};
