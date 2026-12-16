@@ -15,26 +15,22 @@ use std::path::{Component, Path, PathBuf};
 use crate::common;
 
 pub fn read_file<P: AsRef<Path>>(path: P) -> Vec<u8> {
-    let metadata = fs::metadata(&path).unwrap_or_else(|_| {
-        panic!(
-            "Unable to open the file {}",
-            path.as_ref().to_str().unwrap()
-        )
-    });
+    let metadata = fs::metadata(&path)
+        .unwrap_or_else(|_| panic!("Unable to open the file {}", path.as_ref().display()));
 
     let (metadata, path) = get_mac_bundle(&metadata, &path)
         .unwrap_or_else(|| (metadata, PathBuf::from(path.as_ref())));
 
     let file_size = metadata.len() as usize;
-    let mut file = File::open(&path)
-        .unwrap_or_else(|_| panic!("Unable to open the file {}", path.to_str().unwrap()));
+    let mut file =
+        File::open(&path).unwrap_or_else(|_| panic!("Unable to open the file {}", path.display()));
 
     let mut buf = Vec::with_capacity(file_size + 1);
     file.read_to_end(&mut buf)
-        .unwrap_or_else(|_| panic!("Unable to read the file {}", path.to_str().unwrap()));
+        .unwrap_or_else(|_| panic!("Unable to read the file {}", path.display()));
 
     read_cabinet(buf, path.clone())
-        .unwrap_or_else(|| panic!("Unable to read the cabinet file {}", path.to_str().unwrap()))
+        .unwrap_or_else(|| panic!("Unable to read the cabinet file {}", path.display()))
 }
 
 /// The content of an input file: either memory-mapped or read into memory.
@@ -120,26 +116,23 @@ pub fn get_mac_bundle<P: AsRef<Path>>(metadata: &Metadata, path: P) -> Option<(M
             match entries.len() {
                 0 => panic!(
                     "Unable to find DWARF-bearing file in bundle: {}",
-                    dwarf_path.to_str().unwrap()
+                    dwarf_path.display()
                 ),
                 1 => {
                     let entry = entries[0].as_ref().unwrap();
                     Some((
                         entry.metadata().unwrap_or_else(|_| {
-                            panic!("Unable to open the file {}", entry.path().to_str().unwrap())
+                            panic!("Unable to open the file {}", entry.path().display())
                         }),
                         entry.path(),
                     ))
                 }
-                _ => panic!(
-                    "Too many DWARF files in bundle: {}",
-                    dwarf_path.to_str().unwrap()
-                ),
+                _ => panic!("Too many DWARF files in bundle: {}", dwarf_path.display()),
             }
         } else {
             panic!(
                 "File {} is a directory and not a mac bundle",
-                path.as_ref().to_str().unwrap()
+                path.as_ref().display()
             )
         }
     } else {
@@ -242,20 +235,12 @@ pub fn get_filename(path: &Path) -> String {
 
 pub fn read<P: AsRef<Path>>(path: P) -> common::Result<Vec<u8>> {
     let file_size = fs::metadata(&path)?.len() as usize;
-    let mut file = File::open(&path).unwrap_or_else(|_| {
-        panic!(
-            "Unable to open the file {}",
-            path.as_ref().to_str().unwrap()
-        )
-    });
+    let mut file = File::open(&path)
+        .unwrap_or_else(|_| panic!("Unable to open the file {}", path.as_ref().display()));
 
     let mut buf = Vec::with_capacity(file_size + 1);
-    file.read_to_end(&mut buf).unwrap_or_else(|_| {
-        panic!(
-            "Unable to read the file {}",
-            path.as_ref().to_str().unwrap()
-        )
-    });
+    file.read_to_end(&mut buf)
+        .unwrap_or_else(|_| panic!("Unable to read the file {}", path.as_ref().display()));
 
     Ok(buf)
 }
