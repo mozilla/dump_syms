@@ -40,6 +40,9 @@ jobs:
           toolchain: stable
           components: clippy
       - uses: swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          # Nothing is published, the cache only speeds up the checks.
+          save-if: ${{ github.ref == 'refs/heads/main' }} # zizmor: ignore[cache-poisoning]
       - name: clippy
         run: cargo clippy --all-features --tests --all --examples -- -D clippy::all
         env:
@@ -63,6 +66,9 @@ jobs:
         with:
           toolchain: "1.89"
       - uses: swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          # Nothing is published, the cache only speeds up the checks.
+          save-if: ${{ github.ref == 'refs/heads/main' }} # zizmor: ignore[cache-poisoning]
       - name: check
         run: cargo check --workspace --all-features --all-targets
 
@@ -79,6 +85,9 @@ jobs:
           toolchain: stable
           components: rust-docs
       - uses: swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          # Nothing is published, the cache only speeds up the checks.
+          save-if: ${{ github.ref == 'refs/heads/main' }} # zizmor: ignore[cache-poisoning]
       - name: doc
         run: cargo doc --workspace --no-deps
 
@@ -96,6 +105,9 @@ jobs:
         with:
           toolchain: ${{ matrix.rust }}
       - uses: swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          # Nothing is published, the cache only speeds up the checks.
+          save-if: ${{ github.ref == 'refs/heads/main' }} # zizmor: ignore[cache-poisoning]
       - name: test
         run: cargo test --workspace
         env:
