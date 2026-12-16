@@ -343,10 +343,10 @@ mod tests {
         let files_new: HashSet<_> = file_map_new.values().collect();
 
         for old_file in &files_old {
-            assert!(files_new.contains(old_file), "Missing path: {}", old_file);
+            assert!(files_new.contains(old_file), "Missing path: {old_file}");
         }
         for new_file in &files_new {
-            assert!(files_old.contains(new_file), "Extra path: {}", new_file);
+            assert!(files_old.contains(new_file), "Extra path: {new_file}");
         }
 
         let mut func_old: Vec<_> = old.func_records().collect();
