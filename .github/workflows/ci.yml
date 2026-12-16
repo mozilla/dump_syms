@@ -47,6 +47,14 @@ jobs:
       - uses: actions/checkout@v4
       - uses: EmbarkStudios/cargo-deny-action@v2
 
+  msrv:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@1.89
+      - name: check
+        run: cargo check --workspace --all-features --all-targets
+
   docs:
     runs-on: ubuntu-latest
     env:
