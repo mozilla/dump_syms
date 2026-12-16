@@ -288,7 +288,9 @@ impl Collector {
             let mut current_address = line_range_start;
             while current_address < line_range_end {
                 // Emit a line at current_address if current_address is not covered by an inlined call.
-                if next_inline.is_none() || next_inline.as_ref().unwrap().0.start > current_address
+                if next_inline
+                    .as_ref()
+                    .is_none_or(|(range, _)| range.start > current_address)
                 {
                     let line_info = (line_no, file_id);
                     if prev_line_info.as_ref() != Some(&line_info) {
@@ -299,9 +301,9 @@ impl Collector {
 
                 // If there is an inlined call covered by this line record, turn this line into that
                 // call's "call line" and emit an inline record.
-                if next_inline.is_some() && next_inline.as_ref().unwrap().0.start < line_range_end {
-                    let (inline_range, inline_origin_id) = next_inline.take().unwrap();
-
+                if let Some((inline_range, inline_origin_id)) =
+                    next_inline.take_if(|(range, _)| range.start < line_range_end)
+                {
                     let call_line_number = line_no;
                     let call_file_id = file_id;
 
@@ -337,7 +339,10 @@ impl Collector {
             // multiple identical small "call line" records instead of one combined record
             // covering the entire inline range. We can't have different "call lines" for a single
             // inline range anyway, so it's fine to skip these.
-            while next_line.is_some() && next_line.as_ref().unwrap().address < current_address {
+            while next_line
+                .as_ref()
+                .is_some_and(|line| line.address < current_address)
+            {
                 next_line = line_iter.next();
             }
         }
