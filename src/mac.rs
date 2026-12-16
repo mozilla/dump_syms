@@ -29,7 +29,7 @@ impl ObjectInfo {
         } else {
             archive
                 .objects()
-                .filter_map(|o| o.ok())
+                .filter_map(Result::ok)
                 .find(|o| o.arch() == arch)
         };
 

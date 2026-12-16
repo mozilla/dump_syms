@@ -7,6 +7,7 @@ use hashbrown::HashMap;
 use log::{error, info};
 use std::fmt;
 use std::fs;
+use std::num::NonZero;
 use std::panic;
 use std::path::{Path, PathBuf};
 use std::str::FromStr;
@@ -374,7 +375,7 @@ fn get_arch(config: &Config) -> Result<Arch, UnknownArchError> {
 /// A failing item is logged and doesn't prevent the others from being run.
 fn run_jobs<T: Sync>(items: &[T], num_jobs: usize, f: impl Fn(&T) -> common::Result<()> + Sync) {
     let num_jobs = num_jobs.clamp(1, items.len().max(1));
-    let threads_per_job = thread::available_parallelism().map_or(1, |n| n.get()) / num_jobs;
+    let threads_per_job = thread::available_parallelism().map_or(1, NonZero::get) / num_jobs;
     let next = AtomicUsize::new(0);
 
     thread::scope(|s| {

@@ -10,6 +10,7 @@ use std::cell::Cell;
 use std::ffi::OsStr;
 use std::fs::{self, File, Metadata};
 use std::io::{Cursor, Read};
+use std::num::NonZero;
 use std::ops::Deref;
 use std::panic;
 use std::path::{Component, Path, PathBuf};
@@ -271,7 +272,7 @@ const PAR_CHUNKS_MIN_ITEMS: usize = 1024;
 pub fn par_chunks<T: Sync, R: Send>(items: &[T], f: impl Fn(&[T]) -> R + Sync) -> Vec<R> {
     let threads = MAX_THREADS
         .get()
-        .unwrap_or_else(|| std::thread::available_parallelism().map_or(1, |n| n.get()));
+        .unwrap_or_else(|| std::thread::available_parallelism().map_or(1, NonZero::get));
     if threads == 1 || items.len() < PAR_CHUNKS_MIN_ITEMS {
         return vec![f(items)];
     }
@@ -292,7 +293,7 @@ pub fn par_chunks<T: Sync, R: Send>(items: &[T], f: impl Fn(&[T]) -> R + Sync) -
 fn test_par_chunks_keeps_order() {
     for n in [0, 1, 1024, 10_000] {
         let items: Vec<usize> = (0..n).collect();
-        let res: Vec<usize> = par_chunks(&items, |c| c.to_vec()).concat();
+        let res: Vec<usize> = par_chunks(&items, <[usize]>::to_vec).concat();
         assert_eq!(res, items);
     }
 }

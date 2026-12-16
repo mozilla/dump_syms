@@ -482,7 +482,7 @@ impl Collector {
             format!("<unknown in {module_name}>")
         };
 
-        for function in exception_data.into_iter().filter_map(|result| result.ok()) {
+        for function in exception_data.into_iter().filter_map(Result::ok) {
             let size = match function.end_address.checked_sub(function.begin_address) {
                 Some(size) => size,
                 None => continue,
