@@ -69,6 +69,7 @@ harness = false
 
 # Lints from clippy::pedantic and clippy::nursery that are worth enforcing here.
 [lints.clippy]
+implicit_clone = "warn"
 manual_string_new = "warn"
 semicolon_if_nothing_returned = "warn"
 uninlined_format_args = "warn"
