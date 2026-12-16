@@ -285,9 +285,9 @@ pub fn single_file(config: &Config, filename: &str) -> common::Result<()> {
     let (buf, filename) = get_from_id(config, path, filename)?;
 
     let path_mappings = PathMappings::new(
-        &config.mapping_var,
-        &config.mapping_src,
-        &config.mapping_dest,
+        config.mapping_var.as_ref(),
+        config.mapping_src.as_ref(),
+        config.mapping_dest.as_ref(),
         &config.mapping_file,
     )?
     .map(Arc::new);
@@ -402,9 +402,9 @@ fn run_jobs<T: Sync>(items: &[T], num_jobs: usize, f: impl Fn(&T) -> common::Res
 
 pub fn several_files(config: &Config, filenames: &[&str]) -> common::Result<()> {
     let file_mapping = PathMappings::new(
-        &config.mapping_var,
-        &config.mapping_src,
-        &config.mapping_dest,
+        config.mapping_var.as_ref(),
+        config.mapping_src.as_ref(),
+        config.mapping_dest.as_ref(),
         &config.mapping_file,
     )?
     .map(Arc::new);

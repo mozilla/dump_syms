@@ -474,9 +474,9 @@ mod tests {
     #[test]
     fn test_win_mapping() {
         let mapping = PathMappings::new(
-            &Some(vec!["rev=abcdef"]),
-            &Some(vec![r"d:\\agent\\_work\\3\\s\\src\\(.*)"]),
-            &Some(vec!["https://source/{rev}/{1}"]),
+            Some(&vec!["rev=abcdef"]),
+            Some(&vec![r"d:\\agent\\_work\\3\\s\\src\\(.*)"]),
+            Some(&vec!["https://source/{rev}/{1}"]),
             &None,
         )
         .unwrap();

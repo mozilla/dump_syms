@@ -190,9 +190,9 @@ pub struct PathMappings {
 
 impl PathMappings {
     pub(crate) fn new(
-        variables: &Option<Vec<&str>>,
-        sources: &Option<Vec<&str>>,
-        destinations: &Option<Vec<&str>>,
+        variables: Option<&Vec<&str>>,
+        sources: Option<&Vec<&str>>,
+        destinations: Option<&Vec<&str>>,
         file: &Option<&str>,
     ) -> common::Result<Option<Self>> {
         let vars = Self::get_variables(variables)?;
@@ -211,7 +211,7 @@ impl PathMappings {
         })
     }
 
-    fn get_variables(vars: &Option<Vec<&str>>) -> common::Result<HashMap<String, String>> {
+    fn get_variables(vars: Option<&Vec<&str>>) -> common::Result<HashMap<String, String>> {
         let mut variables = HashMap::default();
         if let Some(vars) = vars {
             for var in vars {
@@ -225,8 +225,8 @@ impl PathMappings {
 
     fn get_mappings(
         vars: &HashMap<String, String>,
-        sources: &Option<Vec<&str>>,
-        destinations: &Option<Vec<&str>>,
+        sources: Option<&Vec<&str>>,
+        destinations: Option<&Vec<&str>>,
         out: &mut Vec<PathMappingGenerator>,
     ) -> common::Result<()> {
         if sources.is_none() && destinations.is_none() {
@@ -361,7 +361,7 @@ mod tests {
 
     #[test]
     fn test_path_mapping_file() {
-        let mappings = PathMappings::new(&None, &None, &None, &Some("./test_data/mapping.json"))
+        let mappings = PathMappings::new(None, None, None, &Some("./test_data/mapping.json"))
             .unwrap()
             .unwrap();
 
