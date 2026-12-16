@@ -134,7 +134,15 @@ impl Display for Lines {
 
         // Sort the inlines by the first range's rva and by call depth.
         let mut inlines: Vec<(&_, &_)> = self.inlines.iter().collect();
-        inlines.sort_by_key(|(site, ranges)| (ranges.first().unwrap().rva, site.call_depth));
+        inlines.sort_by_key(|(site, ranges)| {
+            (
+                ranges
+                    .first()
+                    .expect("an inline has at least one range")
+                    .rva,
+                site.call_depth,
+            )
+        });
         for (site, ranges) in inlines {
             write_inline_record(site, ranges, f)?;
         }
@@ -206,8 +214,7 @@ impl Lines {
 
         let lens: Vec<u32> = self.lines.windows(2).map(|w| w[1].rva - w[0].rva).collect();
 
-        // Cannot fail since self.lines isn't empty
-        let (last, lines) = self.lines.split_last_mut().unwrap();
+        let (last, lines) = self.lines.split_last_mut().expect("the lines aren't empty");
 
         lines
             .iter_mut()

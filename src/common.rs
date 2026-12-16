@@ -45,7 +45,7 @@ pub(crate) fn fix_symbol_name<'a>(name: &'a Name<'a>) -> Name<'a> {
         Regex::new(
             r"((\.(cold|constprop|llvm|localalias|lto_priv|isra|part|str)(\.[0-9]+)?)|( ?\[clone[^\]]*\] ?))+$",
         )
-        .unwrap()
+        .expect("the regex is valid")
     });
     let fixed = COMPILER_NNN.replace(name.as_str(), "");
     let fixed = normalize_anonymous_namespace(&fixed);

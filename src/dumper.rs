@@ -391,7 +391,7 @@ fn run_jobs<T: Sync>(items: &[T], num_jobs: usize, f: impl Fn(&T) -> common::Res
                             }
                         }
                     })
-                    .unwrap()
+                    .expect("failed to spawn a thread")
             })
             .collect();
         for h in handles {
@@ -429,7 +429,9 @@ pub fn several_files(config: &Config, filenames: &[&str]) -> common::Result<()> 
         )
         .map_err(|e| e.context(format!("Cannot dump {file}")))?;
 
-        let mut results = results.lock().unwrap();
+        let mut results = results
+            .lock()
+            .expect("another thread panicked while holding the lock");
         let info = match results.remove(info.get_debug_id()) {
             Some(prev) => ObjectInfo::merge(info, prev)?,
             None => info,
@@ -438,7 +440,11 @@ pub fn several_files(config: &Config, filenames: &[&str]) -> common::Result<()> 
         Ok(())
     });
 
-    let results: Vec<_> = results.into_inner().unwrap().into_values().collect();
+    let results: Vec<_> = results
+        .into_inner()
+        .expect("another thread panicked while holding the lock")
+        .into_values()
+        .collect();
     run_jobs(&results, config.num_jobs, |info| {
         store(&config.output, config.check_cfi, info)
     });
