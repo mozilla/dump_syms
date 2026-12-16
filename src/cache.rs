@@ -199,7 +199,7 @@ async fn check_if_file_exists(results: Arc<Mutex<Vec<(bool, Job)>>>, client: &Cl
         if status == StatusCode::OK || status == StatusCode::METHOD_NOT_ALLOWED {
             results
                 .lock()
-                .unwrap()
+                .expect("another thread panicked while holding the lock")
                 .push((status != StatusCode::OK, job));
         }
     }
@@ -211,19 +211,24 @@ fn check_data(jobs: Vec<Job>) -> Vec<Job> {
     let n_queries = jobs.len();
     let results = Arc::new(Mutex::new(Vec::new()));
 
-    Runtime::new().unwrap().block_on(async {
-        stream::iter(jobs)
-            .map({
-                let results = &results;
-                let client = &client;
-                move |job| check_if_file_exists(Arc::clone(results), client, job)
-            })
-            .buffer_unordered(n_queries)
-            .collect::<Vec<()>>()
-            .await
-    });
+    Runtime::new()
+        .expect("failed to create the tokio runtime")
+        .block_on(async {
+            stream::iter(jobs)
+                .map({
+                    let results = &results;
+                    let client = &client;
+                    move |job| check_if_file_exists(Arc::clone(results), client, job)
+                })
+                .buffer_unordered(n_queries)
+                .collect::<Vec<()>>()
+                .await
+        });
 
-    let mut results = Arc::try_unwrap(results).unwrap().into_inner().unwrap();
+    let mut results = Arc::try_unwrap(results)
+        .expect("the requests holding the results are done")
+        .into_inner()
+        .expect("another thread panicked while holding the lock");
     results.sort_by_key(|(maybe, _)| *maybe);
     results.into_iter().map(|(_, job)| job).collect()
 }

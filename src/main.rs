@@ -146,7 +146,11 @@ For example with --mapping-var="rev=123abc" --mapping-src="/foo/bar/(.*)" --mapp
 fn main() {
     let matches = cli().get_matches();
 
-    let verbosity = match matches.get_one::<String>("verbose").unwrap().as_str() {
+    let verbosity = match matches
+        .get_one::<String>("verbose")
+        .expect("has a default value")
+        .as_str()
+    {
         "off" => LevelFilter::Off,
         "warn" => LevelFilter::Warn,
         "info" => LevelFilter::Info,
@@ -188,14 +192,21 @@ fn main() {
     }));
 
     let output = matches.get_one::<String>("output").map(String::as_str);
-    let filenames = to_vec(matches.get_many::<String>("filenames").unwrap());
+    let filenames = to_vec(
+        matches
+            .get_many::<String>("filenames")
+            .expect("is required"),
+    );
     let symbol_server = matches
         .get_one::<String>("symbol_server")
         .map(String::as_str);
     let store = matches.get_one::<String>("store").map(String::as_str);
     let debug_id = matches.get_one::<String>("debug_id").map(String::as_str);
     let code_id = matches.get_one::<String>("code_id").map(String::as_str);
-    let arch = matches.get_one::<String>("arch").unwrap().as_str();
+    let arch = matches
+        .get_one::<String>("arch")
+        .expect("has a default value")
+        .as_str();
     let check_cfi = matches.get_flag("check_cfi");
     let accept_unknown_variant = matches.get_flag("accept_unknown_variant");
     let emit_inlines = matches.get_flag("inlines");
@@ -209,7 +220,7 @@ fn main() {
 
     let num_jobs = if let Ok(num_jobs) = matches
         .get_one::<String>("num_jobs")
-        .unwrap()
+        .expect("has a default value")
         .parse::<usize>()
     {
         num_jobs
@@ -258,7 +269,8 @@ fn to_vec(values: clap::parser::ValuesRef<'_, String>) -> Vec<&str> {
 }
 
 fn get_extra_info(matches: &clap::ArgMatches) {
-    static INFO_LINE_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[A-Z_]+ .*").unwrap());
+    static INFO_LINE_RE: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r"^[A-Z_]+ .*").expect("the regex is valid"));
 
     let mut extra_info: Vec<String> = matches.get_many::<String>("extra_info").map(|values| {
         values
@@ -273,14 +285,16 @@ fn get_extra_info(matches: &clap::ArgMatches) {
             .collect()
     }).unwrap_or_default();
 
-    if !*matches.get_one::<bool>("no-generator").unwrap() {
+    if !*matches.get_one::<bool>("no-generator").expect("is a flag") {
         extra_info.push(format!(
             "GENERATOR mozilla/dump_syms {}",
             env!("CARGO_PKG_VERSION")
         ));
     }
 
-    EXTRA_INFO.set(extra_info).unwrap();
+    EXTRA_INFO
+        .set(extra_info)
+        .expect("the extra info is only set once");
 }
 
 #[test]
