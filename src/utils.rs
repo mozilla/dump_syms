@@ -149,21 +149,14 @@ pub fn read_cabinet(buf: Vec<u8>, path: PathBuf) -> Option<Vec<u8>> {
     // else return None on error
 
     let cursor = Cursor::new(&buf);
-    let mut cab = match Cabinet::new(cursor) {
-        Ok(cab) => cab,
-        _ => return Some(buf),
+    let Ok(mut cab) = Cabinet::new(cursor) else {
+        return Some(buf);
     };
 
-    let (file, size) = match get_cabinet_files(&cab, path) {
-        Some(file) => file,
-        _ => return None,
-    };
+    let (file, size) = get_cabinet_files(&cab, path)?;
 
     let mut buf = Vec::with_capacity(size + 1);
-    let mut reader = match cab.read_file(&file) {
-        Ok(reader) => reader,
-        _ => return None,
-    };
+    let mut reader = cab.read_file(&file).ok()?;
 
     if reader.read_to_end(&mut buf).is_err() {
         None

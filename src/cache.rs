@@ -39,9 +39,8 @@ impl Job {
 }
 
 fn correct_path(path: &str) -> String {
-    let home = match home_dir() {
-        Some(h) => h,
-        _ => return path.to_string(),
+    let Some(home) = home_dir() else {
+        return path.to_string();
     };
     if let Some(stripped_pah) = path.strip_prefix('~') {
         format!("{}{}", home.display(), stripped_pah)
@@ -80,10 +79,7 @@ fn parse_sympath(path: &str) -> Vec<SymbolServer> {
 }
 
 fn read_config() -> Option<Vec<SymbolServer>> {
-    let home = match home_dir() {
-        Some(h) => h,
-        _ => return None,
-    };
+    let home = home_dir()?;
 
     let conf = home.join(".dump_syms").join("config");
     if !conf.exists() {
@@ -120,9 +116,8 @@ fn copy_in_cache(path: Option<PathBuf>, data: &[u8]) -> bool {
         return false;
     }
 
-    let path = match path {
-        Some(p) => p,
-        _ => return true,
+    let Some(path) = path else {
+        return true;
     };
 
     if let Some(parent) = path.parent() {
@@ -259,9 +254,8 @@ pub fn search_file(
         return (None, file_name);
     }
 
-    let servers = match sym_servers {
-        Some(s) => s,
-        _ => return (None, file_name),
+    let Some(servers) = sym_servers else {
+        return (None, file_name);
     };
 
     let base = utils::get_base(&file_name);
