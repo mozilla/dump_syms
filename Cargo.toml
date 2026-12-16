@@ -6,7 +6,7 @@ repository = "https://github.com/mozilla/dump_syms"
 description = "Dump debug symbols into Breakpad ones"
 keywords = ["breakpad", "symbols", "debuginfo", "pdb", "dwarf"]
 categories = ["command-line-utilities", "development-tools::debugging"]
-edition = "2018"
+edition = "2021"
 rust-version = "1.89"
 license = "MIT OR Apache-2.0"
 

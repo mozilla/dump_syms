@@ -278,7 +278,7 @@ pub fn search_file(
     if let Some(buf) = buf {
         let path = PathBuf::from(&file_name);
         let buf = utils::read_cabinet(buf, path)
-            .unwrap_or_else(|| panic!("Unable to read the file {} from the server", file_name));
+            .unwrap_or_else(|| panic!("Unable to read the file {file_name} from the server"));
         (Some(buf), file_name)
     } else {
         (None, file_name)
