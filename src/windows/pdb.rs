@@ -125,7 +125,7 @@ mod tests {
             &pe_buf,
             crate::cache::get_sym_servers(Some(&format!("SRV*~/symcache*{MS}"))).as_ref(),
         )
-        .unwrap_or_else(|| (PeObject::parse(&pe_buf).unwrap(), vec![], "".to_string()));
+        .unwrap_or_else(|| (PeObject::parse(&pe_buf).unwrap(), vec![], String::new()));
 
         let mut output = Vec::new();
         let cursor = Cursor::new(&mut output);
