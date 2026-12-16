@@ -4,7 +4,9 @@
 // copied, modified, or distributed except according to those terms.
 
 use std::sync::Arc;
-use symbolic::debuginfo::{Object, pdb::PdbObject, pe::PeObject};
+use symbolic::debuginfo::Object;
+use symbolic::debuginfo::pdb::PdbObject;
+use symbolic::debuginfo::pe::PeObject;
 
 use crate::common;
 use crate::mapping::PathMappings;

@@ -12,8 +12,7 @@ use std::fmt::Write;
 use std::path::Path;
 use std::sync::Mutex;
 
-use crate::common;
-use crate::utils;
+use crate::{common, utils};
 
 #[derive(Debug, Default, Deserialize)]
 struct Mapping {

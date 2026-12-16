@@ -4,8 +4,7 @@ use symbolic::demangle::Demangle;
 
 use std::collections::HashMap;
 
-use crate::common;
-use crate::utils;
+use crate::{common, utils};
 
 #[derive(Debug, Default)]
 pub struct InlineOrigins<'a> {

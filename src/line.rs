@@ -3,10 +3,8 @@
 // http://opensource.org/licenses/MIT>, at your option. This file may not be
 // copied, modified, or distributed except according to those terms.
 
-use std::{
-    collections::BTreeMap,
-    fmt::{self, Debug, Display, Formatter},
-};
+use std::collections::BTreeMap;
+use std::fmt::{self, Debug, Display, Formatter};
 
 #[derive(Clone, Default, PartialEq, Eq)]
 pub(crate) struct Line {

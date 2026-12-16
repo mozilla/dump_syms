@@ -3,8 +3,7 @@
 // http://opensource.org/licenses/MIT>, at your option. This file may not be
 // copied, modified, or distributed except according to those terms.
 
-use clap::ArgAction;
-use clap::{Arg, Command, crate_authors, crate_version};
+use clap::{Arg, ArgAction, Command, crate_authors, crate_version};
 use log::error;
 use regex::Regex;
 use simplelog::{ColorChoice, ConfigBuilder, LevelFilter, TermLogger, TerminalMode};
