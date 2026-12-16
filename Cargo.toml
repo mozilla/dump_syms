@@ -31,6 +31,7 @@ dirs = "7"
 futures = { version = "0.3", optional = true }
 goblin = "0.10" # Keep in sync with symbolic-debuginfo
 hashbrown = { version = "0.17", features = ["serde"] }
+itoa = "1"
 log = "0.4"
 lzma-rs = "0.3.0"
 memmap2 = "0.9"

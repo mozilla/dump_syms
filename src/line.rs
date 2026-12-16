@@ -3,7 +3,7 @@
 // http://opensource.org/licenses/MIT>, at your option. This file may not be
 // copied, modified, or distributed except according to those terms.
 
-use crate::utils::{push_dec, push_hex};
+use crate::utils::push_hex;
 use std::{
     collections::BTreeMap,
     fmt::{self, Debug, Display, Formatter},
@@ -106,14 +106,15 @@ pub struct Lines {
 
 fn write_inline_record(site: &InlineSite, ranges: &[InlineAddressRange], out: &mut Vec<u8>) {
     // INLINE <inline_nest_level> <call_site_line> <call_site_file_id> <origin_id> [<address> <size>]+
+    let mut buf = itoa::Buffer::new();
     out.extend_from_slice(b"INLINE ");
-    push_dec(out, site.call_depth);
+    out.extend_from_slice(buf.format(site.call_depth).as_bytes());
     out.push(b' ');
-    push_dec(out, site.call_line_number);
+    out.extend_from_slice(buf.format(site.call_line_number).as_bytes());
     out.push(b' ');
-    push_dec(out, site.call_file_id);
+    out.extend_from_slice(buf.format(site.call_file_id).as_bytes());
     out.push(b' ');
-    push_dec(out, site.inline_origin_id);
+    out.extend_from_slice(buf.format(site.inline_origin_id).as_bytes());
     for range in ranges {
         out.push(b' ');
         push_hex(out, range.rva);
@@ -124,13 +125,14 @@ fn write_inline_record(site: &InlineSite, ranges: &[InlineAddressRange], out: &m
 }
 
 fn write_line_record(line: &Line, out: &mut Vec<u8>) {
+    let mut buf = itoa::Buffer::new();
     push_hex(out, line.rva);
     out.push(b' ');
     push_hex(out, line.len);
     out.push(b' ');
-    push_dec(out, line.num);
+    out.extend_from_slice(buf.format(line.num).as_bytes());
     out.push(b' ');
-    push_dec(out, line.file_id);
+    out.extend_from_slice(buf.format(line.file_id).as_bytes());
     out.push(b'\n');
 }
 

@@ -574,6 +574,7 @@ dependencies = [
  "futures",
  "goblin",
  "hashbrown 0.17.2",
+ "itoa",
  "log",
  "lzma-rs",
  "memmap2",
