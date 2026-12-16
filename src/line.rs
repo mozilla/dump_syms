@@ -259,7 +259,7 @@ impl Lines {
                 } else {
                     false
                 }
-            })
+            });
         }
     }
 }

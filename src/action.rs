@@ -307,7 +307,7 @@ mod tests {
 
         let res = action.action(&[fat_exe_path.to_str().unwrap()]);
 
-        assert!(res.is_err())
+        assert!(res.is_err());
     }
 
     /// Runs the action on another thread, failing if it doesn't finish in time
