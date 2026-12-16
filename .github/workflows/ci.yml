@@ -30,6 +30,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy
+      - uses: swatinem/rust-cache@v2
       - name: clippy
         run: cargo clippy --all-features --tests --all --examples -- -D clippy::all
         env:
@@ -46,6 +47,7 @@ jobs:
     steps:
       - uses: actions/checkout@v6
       - uses: dtolnay/rust-toolchain@1.89
+      - uses: swatinem/rust-cache@v2
       - name: check
         run: cargo check --workspace --all-features --all-targets
 
@@ -58,6 +60,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rust-docs
+      - uses: swatinem/rust-cache@v2
       - name: doc
         run: cargo doc --workspace --no-deps
 
@@ -72,6 +75,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: ${{ matrix.rust }}
+      - uses: swatinem/rust-cache@v2
       - name: test
         run: cargo test --workspace
         env:
