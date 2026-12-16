@@ -28,7 +28,7 @@ crossbeam = "0.8"
 dirs = "6"
 futures = { version = "0.3", optional = true }
 goblin = "0.10" # Keep in sync with symbolic-debuginfo
-hashbrown = { version = "0.15", features = ["serde"] }
+hashbrown = { version = "0.17", features = ["serde"] }
 log = "0.4"
 lzma-rs = "0.3.0"
 memmap2 = "0.9"
