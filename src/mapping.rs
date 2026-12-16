@@ -8,6 +8,7 @@ use log::warn;
 use regex::Regex;
 use serde::Deserialize;
 use sha2::{Digest, Sha512};
+use std::fmt::Write;
 use std::path::Path;
 use std::sync::Mutex;
 
@@ -40,11 +41,15 @@ impl Mappings {
 fn get_digest(file: &Path, uppercase: bool) -> common::Result<String> {
     let data = utils::read(file)?;
     let sha = Sha512::digest(data);
-    Ok(if uppercase {
-        sha.iter().map(|c| format!("{c:02X}")).collect()
-    } else {
-        sha.iter().map(|c| format!("{c:02x}")).collect()
-    })
+    let mut digest = String::with_capacity(2 * sha.len());
+    for c in sha {
+        if uppercase {
+            write!(digest, "{c:02X}")?;
+        } else {
+            write!(digest, "{c:02x}")?;
+        }
+    }
+    Ok(digest)
 }
 
 #[derive(Debug)]
