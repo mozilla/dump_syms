@@ -90,14 +90,14 @@ fn read_config() -> Option<Vec<SymbolServer>> {
         return None;
     }
 
-    let mut file = File::open(&conf)
-        .unwrap_or_else(|_| panic!("Unable to open the file {}", conf.to_str().unwrap()));
+    let mut file =
+        File::open(&conf).unwrap_or_else(|_| panic!("Unable to open the file {}", conf.display()));
     let mut buf = Vec::new();
     file.read_to_end(&mut buf)
-        .unwrap_or_else(|_| panic!("Unable to read the file {}", conf.to_str().unwrap()));
+        .unwrap_or_else(|_| panic!("Unable to read the file {}", conf.display()));
 
     let content = String::from_utf8(buf)
-        .unwrap_or_else(|_| panic!("Not utf-8 data in the file {}", conf.to_str().unwrap()));
+        .unwrap_or_else(|_| panic!("Not utf-8 data in the file {}", conf.display()));
 
     read_config_from_str(&content)
 }
@@ -128,20 +128,17 @@ fn copy_in_cache(path: Option<PathBuf>, data: &[u8]) -> bool {
     if let Some(parent) = path.parent() {
         if !parent.exists() {
             fs::create_dir_all(parent).unwrap_or_else(|_| {
-                panic!(
-                    "Unable to create cache directory {}",
-                    parent.to_str().unwrap()
-                )
+                panic!("Unable to create cache directory {}", parent.display())
             });
         }
     }
 
     let output = File::create(&path)
-        .unwrap_or_else(|_| panic!("Cannot open file {} for writing", path.to_str().unwrap()));
+        .unwrap_or_else(|_| panic!("Cannot open file {} for writing", path.display()));
     let mut output = BufWriter::new(output);
     output
         .write_all(data)
-        .unwrap_or_else(|_| panic!("Cannot write file {}", path.to_str().unwrap()));
+        .unwrap_or_else(|_| panic!("Cannot write file {}", path.display()));
 
     true
 }
