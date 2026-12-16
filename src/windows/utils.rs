@@ -49,7 +49,7 @@ fn os_specific_try_to_find_pdb(path: &Path, pdb_filename: &str) -> (Option<Vec<u
             (try_to_find_pdb(path, &pdb_name), pdb_name)
         }
     } else {
-        (None, "".to_string())
+        (None, String::new())
     }
 }
 
