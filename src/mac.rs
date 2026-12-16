@@ -54,6 +54,7 @@ impl ObjectInfo {
 }
 
 /// Print on screen the cpu arch for the different objects present in the fat file
+#[allow(clippy::needless_pass_by_value)] // Public API
 pub fn print_macho_architectures(buf: &[u8], file_name: String) -> common::Result<()> {
     let archive = Archive::parse(buf)?;
     let archs = archive
