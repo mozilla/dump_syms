@@ -5,7 +5,6 @@
 
 use log::error;
 use std::collections::btree_map;
-use std::fmt::Write as _;
 use std::io::Write;
 use std::sync::Arc;
 use symbolic::cfi::AsciiCfiWriter;
@@ -293,12 +292,13 @@ impl ObjectInfo {
         let symbols: Vec<_> = self.symbols.values().collect();
         for batch in symbols.chunks(SYMBOLS_BATCH_SIZE) {
             for chunk in utils::par_chunks(batch, |syms| {
-                syms.iter().fold(String::new(), |mut out, sym| {
-                    let _ = write!(out, "{sym}");
-                    out
-                })
+                let mut out = Vec::new();
+                for sym in syms {
+                    sym.write_to(&mut out);
+                }
+                out
             }) {
-                writer.write_all(chunk.as_bytes())?;
+                writer.write_all(&chunk)?;
             }
         }
 

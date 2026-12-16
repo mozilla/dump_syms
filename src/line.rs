@@ -3,6 +3,7 @@
 // http://opensource.org/licenses/MIT>, at your option. This file may not be
 // copied, modified, or distributed except according to those terms.
 
+use crate::utils::{push_dec, push_hex};
 use std::{
     collections::BTreeMap,
     fmt::{self, Debug, Display, Formatter},
@@ -103,47 +104,61 @@ pub struct Lines {
     pub(crate) last_line_rva: u32,
 }
 
-fn write_inline_record(
-    site: &InlineSite,
-    ranges: &[InlineAddressRange],
-    f: &mut Formatter<'_>,
-) -> fmt::Result {
+fn write_inline_record(site: &InlineSite, ranges: &[InlineAddressRange], out: &mut Vec<u8>) {
     // INLINE <inline_nest_level> <call_site_line> <call_site_file_id> <origin_id> [<address> <size>]+
-    write!(
-        f,
-        "INLINE {} {} {} {}",
-        site.call_depth, site.call_line_number, site.call_file_id, site.inline_origin_id,
-    )?;
+    out.extend_from_slice(b"INLINE ");
+    push_dec(out, site.call_depth);
+    out.push(b' ');
+    push_dec(out, site.call_line_number);
+    out.push(b' ');
+    push_dec(out, site.call_file_id);
+    out.push(b' ');
+    push_dec(out, site.inline_origin_id);
     for range in ranges {
-        write!(f, " {:x} {:x}", range.rva, range.len)?;
+        out.push(b' ');
+        push_hex(out, range.rva);
+        out.push(b' ');
+        push_hex(out, range.len);
     }
-    writeln!(f)
+    out.push(b'\n');
 }
 
-fn write_line_record(line: &Line, f: &mut Formatter<'_>) -> fmt::Result {
-    writeln!(
-        f,
-        "{:x} {:x} {} {}",
-        line.rva, line.len, line.num, line.file_id
-    )
+fn write_line_record(line: &Line, out: &mut Vec<u8>) {
+    push_hex(out, line.rva);
+    out.push(b' ');
+    push_hex(out, line.len);
+    out.push(b' ');
+    push_dec(out, line.num);
+    out.push(b' ');
+    push_dec(out, line.file_id);
+    out.push(b'\n');
 }
 
-impl Display for Lines {
-    fn fmt(&self, f: &mut Formatter) -> std::fmt::Result {
+impl Lines {
+    /// Appends the Breakpad `INLINE` and line records to `out`.
+    pub(crate) fn write_to(&self, out: &mut Vec<u8>) {
         // Write out all inline records first, and then all line records.
 
         // Sort the inlines by the first range's rva and by call depth.
         let mut inlines: Vec<(&_, &_)> = self.inlines.iter().collect();
         inlines.sort_by_key(|(site, ranges)| (ranges.first().unwrap().rva, site.call_depth));
         for (site, ranges) in inlines {
-            write_inline_record(site, ranges, f)?;
+            write_inline_record(site, ranges, out);
         }
 
         // Write out the line records.
         for line in &self.lines {
-            write_line_record(line, f)?;
+            write_line_record(line, out);
         }
-        Ok(())
+    }
+}
+
+impl Display for Lines {
+    fn fmt(&self, f: &mut Formatter) -> std::fmt::Result {
+        let mut out = Vec::new();
+        self.write_to(&mut out);
+        // Only ASCII and the already valid UTF-8 strings are written.
+        f.write_str(std::str::from_utf8(&out).map_err(|_| fmt::Error)?)
     }
 }
 
