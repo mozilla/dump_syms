@@ -70,3 +70,4 @@ harness = false
 [lints.clippy]
 manual_string_new = "warn"
 semicolon_if_nothing_returned = "warn"
+uninlined_format_args = "warn"
