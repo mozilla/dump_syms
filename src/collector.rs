@@ -11,7 +11,7 @@ use symbolic::debuginfo::{Function, Object, ObjectDebugSession};
 use symbolic::demangle::Demangle;
 
 use super::source::SourceFiles;
-use super::symbol::{should_skip_symbol, ContainsSymbol, ParsedWinFuncName, Symbol, Symbols};
+use super::symbol::{ContainsSymbol, ParsedWinFuncName, Symbol, Symbols, should_skip_symbol};
 use crate::common::{self, demangle_options};
 use crate::inline_origins::InlineOrigins;
 use crate::line::{InlineAddressRange, InlineSite, Lines};

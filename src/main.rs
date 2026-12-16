@@ -4,7 +4,7 @@
 // copied, modified, or distributed except according to those terms.
 
 use clap::ArgAction;
-use clap::{crate_authors, crate_version, Arg, Command};
+use clap::{Arg, Command, crate_authors, crate_version};
 use log::error;
 use regex::Regex;
 use simplelog::{ColorChoice, ConfigBuilder, LevelFilter, TermLogger, TerminalMode};
