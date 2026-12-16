@@ -34,9 +34,9 @@ lzma-rs = "0.3.0"
 memmap2 = "0.9"
 num_cpus = "1.13"
 regex = "1.6"
-reqwest = { version = "0.12", optional = true, default-features = false, features = [
+reqwest = { version = "0.13", optional = true, default-features = false, features = [
     "blocking",
-    "rustls-tls",
+    "rustls",
 ] }
 serde = "1.0"
 serde_json = "1.0"
@@ -49,9 +49,9 @@ uuid = "1"
 
 [dev-dependencies]
 divan = { version = "6.1.0", package = "codspeed-divan-compat" }
-reqwest = { version = "0.12", default-features = false, features = [
+reqwest = { version = "0.13", default-features = false, features = [
     "blocking",
-    "rustls-tls",
+    "rustls",
 ] }
 tempfile = "3"
 
