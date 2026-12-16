@@ -228,13 +228,13 @@ impl PathMappings {
             return Ok(());
         }
 
+        let (Some(sources), Some(destinations)) = (sources, destinations) else {
+            anyhow::bail!("mapping-src and mapping-dest must be used together");
+        };
         anyhow::ensure!(
-            sources.as_ref().map_or(0, |v| v.len()) == destinations.as_ref().map_or(0, |v| v.len()),
+            sources.len() == destinations.len(),
             "mapping-src and mapping-dest must have the same number of elements"
         );
-
-        let sources = sources.as_ref().unwrap();
-        let destinations = destinations.as_ref().unwrap();
 
         for (src, dest) in sources.iter().zip(destinations.iter()) {
             out.push(PathMappingGenerator::new(
