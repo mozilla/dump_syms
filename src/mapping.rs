@@ -147,36 +147,36 @@ impl PathMappingGenerator {
     }
 
     pub(crate) fn apply(&self, file: &Path, file_str: &str) -> common::Result<Option<String>> {
-        if self.files.is_empty() || self.files.contains(file_str) {
-            if let Some(caps) = self.re.captures(file_str) {
-                let mut buf = String::with_capacity(self.mapping.len() * 3);
-                for action in self.actions.iter() {
-                    buf.push_str(&self.mapping[action.start..action.end]);
-                    match action.kind {
-                        ActionKind::Group(group) => {
-                            if let Some(group) = caps.get(group) {
-                                let group = group.as_str();
+        if (self.files.is_empty() || self.files.contains(file_str))
+            && let Some(caps) = self.re.captures(file_str)
+        {
+            let mut buf = String::with_capacity(self.mapping.len() * 3);
+            for action in self.actions.iter() {
+                buf.push_str(&self.mapping[action.start..action.end]);
+                match action.kind {
+                    ActionKind::Group(group) => {
+                        if let Some(group) = caps.get(group) {
+                            let group = group.as_str();
 
-                                if cfg!(windows) {
-                                    buf.push_str(&group.replace('\\', "/"));
-                                } else {
-                                    buf.push_str(group);
-                                }
+                            if cfg!(windows) {
+                                buf.push_str(&group.replace('\\', "/"));
                             } else {
-                                return Ok(None);
+                                buf.push_str(group);
                             }
+                        } else {
+                            return Ok(None);
                         }
-                        ActionKind::MappingVar(ref val) => {
-                            buf.push_str(val);
-                        }
-                        ActionKind::Digest(uppercase) => {
-                            buf.push_str(&get_digest(file, uppercase)?);
-                        }
-                        ActionKind::None => {}
                     }
+                    ActionKind::MappingVar(ref val) => {
+                        buf.push_str(val);
+                    }
+                    ActionKind::Digest(uppercase) => {
+                        buf.push_str(&get_digest(file, uppercase)?);
+                    }
+                    ActionKind::None => {}
                 }
-                return Ok(Some(buf));
             }
+            return Ok(Some(buf));
         }
         Ok(None)
     }

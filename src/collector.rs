@@ -99,11 +99,11 @@ impl Collector {
             return;
         }
 
-        if let Some(sym) = self.syms.get_mut(&(fun.address as u32)) {
-            if !sym.is_public {
-                sym.is_multiple = true;
-                return;
-            }
+        if let Some(sym) = self.syms.get_mut(&(fun.address as u32))
+            && !sym.is_public
+        {
+            sym.is_multiple = true;
+            return;
         }
 
         let mut lines = Lines::new();
@@ -414,10 +414,10 @@ impl Collector {
                 continue;
             }
 
-            if let Some(name) = sym.name() {
-                if should_skip_symbol(name) {
-                    continue;
-                }
+            if let Some(name) = sym.name()
+                && should_skip_symbol(name)
+            {
+                continue;
             }
 
             let parsed_win_name = if self.platform == Platform::Win {
