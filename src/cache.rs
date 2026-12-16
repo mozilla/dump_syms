@@ -5,7 +5,8 @@
 
 use dirs::home_dir;
 use futures::{StreamExt, stream};
-use reqwest::{Client, StatusCode, blocking, header::USER_AGENT};
+use reqwest::header::USER_AGENT;
+use reqwest::{Client, StatusCode, blocking};
 use std::fs::{self, File};
 use std::io::{BufWriter, Read, Write};
 use std::path::{Path, PathBuf};
@@ -13,8 +14,7 @@ use std::sync::{Arc, Mutex};
 use tokio::runtime::Runtime;
 use url::Url;
 
-use crate::common;
-use crate::utils;
+use crate::{common, utils};
 
 const DEFAULT_STORE: &str = "https://msdl.microsoft.com/download/symbols";
 const DEFAULT_USER_AGENT: &str = "Microsoft-Symbol-Server/6.3.0.0";
