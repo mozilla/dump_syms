@@ -9,6 +9,7 @@ use std::ops::Bound::{Excluded, Included};
 use symbolic::debuginfo::Object;
 
 use crate::line::Lines;
+use crate::utils::push_hex;
 
 const PDB_MAGIC: u64 = 7381245236781214029;
 
@@ -37,32 +38,37 @@ impl ContainsSymbol for Symbols {
     }
 }
 
+impl Symbol {
+    /// Appends the Breakpad `PUBLIC` or `FUNC` record (and its line and
+    /// inline records) to `out`.
+    pub(crate) fn write_to(&self, out: &mut Vec<u8>) {
+        out.extend_from_slice(if self.is_public { b"PUBLIC " } else { b"FUNC " });
+        if self.is_multiple {
+            out.extend_from_slice(b"m ");
+        }
+        push_hex(out, self.rva);
+        out.push(b' ');
+        if !self.is_public {
+            push_hex(out, self.len);
+            out.push(b' ');
+        }
+        push_hex(out, self.parameter_size);
+        out.push(b' ');
+        out.extend_from_slice(self.name.as_bytes());
+        out.push(b'\n');
+
+        if !self.is_public {
+            self.source.write_to(out);
+        }
+    }
+}
+
 impl Display for Symbol {
     fn fmt(&self, f: &mut Formatter) -> std::fmt::Result {
-        if self.is_public {
-            writeln!(
-                f,
-                "PUBLIC {}{:x} {:x} {}",
-                if self.is_multiple { "m " } else { "" },
-                self.rva,
-                self.parameter_size,
-                self.name,
-            )?;
-        } else {
-            writeln!(
-                f,
-                "FUNC {}{:x} {:x} {:x} {}",
-                if self.is_multiple { "m " } else { "" },
-                self.rva,
-                self.len,
-                self.parameter_size,
-                self.name,
-            )?;
-
-            write!(f, "{}", self.source)?;
-        }
-
-        Ok(())
+        let mut out = Vec::new();
+        self.write_to(&mut out);
+        // Only ASCII and the already valid UTF-8 strings are written.
+        f.write_str(std::str::from_utf8(&out).map_err(|_| std::fmt::Error)?)
     }
 }
 
