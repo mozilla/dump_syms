@@ -115,14 +115,20 @@ pub fn get_mac_bundle<P: AsRef<Path>>(metadata: &Metadata, path: P) -> Option<(M
         // We may have a dSYM bundle
         let dwarf_path = path.as_ref().to_path_buf().join("Contents/Resources/DWARF");
         if dwarf_path.is_dir() {
-            let entries: Vec<_> = fs::read_dir(&dwarf_path).unwrap().collect();
+            let entries: Vec<_> = fs::read_dir(&dwarf_path)
+                .unwrap_or_else(|e| {
+                    panic!("Unable to read the directory {}: {e}", dwarf_path.display())
+                })
+                .collect();
             match entries.len() {
                 0 => panic!(
                     "Unable to find DWARF-bearing file in bundle: {}",
                     dwarf_path.display()
                 ),
                 1 => {
-                    let entry = entries[0].as_ref().unwrap();
+                    let entry = entries[0].as_ref().unwrap_or_else(|e| {
+                        panic!("Unable to read the directory {}: {e}", dwarf_path.display())
+                    });
                     Some((
                         entry.metadata().unwrap_or_else(|_| {
                             panic!("Unable to open the file {}", entry.path().display())

@@ -59,7 +59,7 @@ fn get_stack_info(pdb: Option<&Object>, pe: Option<&Object>) -> String {
         error!("CFI: {e:?}");
     }
 
-    String::from_utf8(buf).unwrap()
+    String::from_utf8(buf).expect("the CFI is ASCII")
 }
 
 impl ObjectInfo {
@@ -184,7 +184,7 @@ impl ObjectInfo {
         if left.stack.is_empty() {
             std::mem::swap(&mut left.stack, &mut right.stack);
         } else if !right.stack.is_empty() {
-            if *left.stack.as_bytes().last().unwrap() != b'\n' {
+            if !left.stack.ends_with('\n') {
                 left.stack.push('\n');
             }
             left.stack.push_str(&right.stack);

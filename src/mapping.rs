@@ -309,7 +309,10 @@ impl PathMappings {
         let file_str = file_str.strip_prefix(r"\\?\").unwrap_or(file_str);
 
         {
-            let cache = self.cache.lock().unwrap();
+            let cache = self
+                .cache
+                .lock()
+                .expect("another thread panicked while holding the lock");
             if let Some(cached) = cache.get(file_str) {
                 return Ok(Some(cached.clone()));
             }
@@ -325,7 +328,10 @@ impl PathMappings {
         }
 
         if let Some(res) = res {
-            let mut cache = self.cache.lock().unwrap();
+            let mut cache = self
+                .cache
+                .lock()
+                .expect("another thread panicked while holding the lock");
             cache.insert(file_str.to_string(), res.clone());
             return Ok(Some(res));
         }
