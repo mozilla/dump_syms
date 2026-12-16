@@ -113,7 +113,7 @@ impl PathMappingGenerator {
                 } else if let Ok(group) = action.parse::<usize>() {
                     ActionKind::Group(group)
                 } else {
-                    anyhow::bail!("Invalid action {} in mapping string", action);
+                    anyhow::bail!("Invalid action {action} in mapping string");
                 };
                 actions.push(Action {
                     kind: action,
@@ -211,7 +211,7 @@ impl PathMappings {
         if let Some(vars) = vars {
             for var in vars {
                 let pair = var.splitn(2, '=').collect::<Vec<_>>();
-                anyhow::ensure!(pair.len() == 2, "Invalid pair {}: must be var=value", var);
+                anyhow::ensure!(pair.len() == 2, "Invalid pair {var}: must be var=value");
                 variables.insert(pair[0].to_string(), pair[1].to_string());
             }
         }
