@@ -329,7 +329,9 @@ mod tests {
         let corrupted = tmp_dir.path().join("corrupted.so");
         std::fs::write(&corrupted, b"\x7fELF this is not an ELF file").unwrap();
 
+        let store = tmp_dir.path().join("store");
         let mut config = make_config(&tmp_dir.path().join("output.sym"));
+        config.output = dumper::Output::Store(store.clone());
         config.num_jobs = 2;
         let files = vec![
             corrupted.to_str().unwrap().to_string(),
@@ -337,7 +339,12 @@ mod tests {
             "./test_data/windows/basic64.pdb".to_string(),
         ];
 
-        assert!(action_with_timeout(config, files).is_err());
+        // The corrupted file is logged and the other ones are still dumped.
+        action_with_timeout(config, files).unwrap();
+        for name in ["basic.full", "basic64.pdb"] {
+            let dirs: Vec<_> = std::fs::read_dir(store.join(name)).unwrap().collect();
+            assert_eq!(dirs.len(), 1, "{name} wasn't stored");
+        }
     }
 
     #[test]

@@ -9,7 +9,7 @@ use std::fmt;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::str::FromStr;
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread;
 use symbolic::common::{Arch, UnknownArchError};
@@ -368,52 +368,27 @@ fn get_arch(config: &Config) -> Result<Arch, UnknownArchError> {
 }
 
 /// Runs `f` on each item on `num_jobs` threads, which share the cores.
-/// The threads stop at the first error: it's returned and the other errors
-/// are logged.
-fn run_jobs<T: Sync>(
-    items: &[T],
-    num_jobs: usize,
-    f: impl Fn(&T) -> common::Result<()> + Sync,
-) -> common::Result<()> {
+/// A failing item is logged and doesn't prevent the others from being run.
+fn run_jobs<T: Sync>(items: &[T], num_jobs: usize, f: impl Fn(&T) -> common::Result<()> + Sync) {
     let num_jobs = num_jobs.clamp(1, items.len().max(1));
     let threads_per_job = thread::available_parallelism().map_or(1, |n| n.get()) / num_jobs;
     let next = AtomicUsize::new(0);
-    let failed = AtomicBool::new(false);
 
-    let errors: Vec<_> = thread::scope(|s| {
-        let handles: Vec<_> = (0..num_jobs)
-            .map(|i| {
-                thread::Builder::new()
-                    .name(format!("dump-syms {i}"))
-                    .spawn_scoped(s, || -> common::Result<()> {
-                        utils::set_max_threads(threads_per_job);
-                        while !failed.load(Ordering::Relaxed) {
-                            let Some(item) = items.get(next.fetch_add(1, Ordering::Relaxed)) else {
-                                break;
-                            };
-                            f(item).inspect_err(|_| failed.store(true, Ordering::Relaxed))?;
+    thread::scope(|s| {
+        for i in 0..num_jobs {
+            thread::Builder::new()
+                .name(format!("dump-syms {i}"))
+                .spawn_scoped(s, || {
+                    utils::set_max_threads(threads_per_job);
+                    while let Some(item) = items.get(next.fetch_add(1, Ordering::Relaxed)) {
+                        if let Err(e) = f(item) {
+                            error!("{e}");
                         }
-                        Ok(())
-                    })
-                    .unwrap()
-            })
-            .collect();
-        handles
-            .into_iter()
-            .filter_map(|h| h.join().unwrap().err())
-            .collect()
-    });
-
-    let mut errors = errors.into_iter();
-    match errors.next() {
-        Some(first) => {
-            for e in errors {
-                error!("{e}");
-            }
-            Err(first)
+                    }
+                })
+                .unwrap();
         }
-        None => Ok(()),
-    }
+    });
 }
 
 pub fn several_files(config: &Config, filenames: &[&str]) -> common::Result<()> {
@@ -442,7 +417,8 @@ pub fn several_files(config: &Config, filenames: &[&str]) -> common::Result<()> 
             arch,
             None,
             config.emit_inlines,
-        )?;
+        )
+        .map_err(|e| e.context(format!("Cannot dump {file}")))?;
 
         let mut results = results.lock().unwrap();
         let info = match results.remove(info.get_debug_id()) {
@@ -451,10 +427,12 @@ pub fn several_files(config: &Config, filenames: &[&str]) -> common::Result<()> 
         };
         results.insert(info.get_debug_id().to_string(), info);
         Ok(())
-    })?;
+    });
 
     let results: Vec<_> = results.into_inner().unwrap().into_values().collect();
     run_jobs(&results, config.num_jobs, |info| {
         store(&config.output, config.check_cfi, info)
-    })
+    });
+
+    Ok(())
 }
