@@ -562,7 +562,7 @@ dependencies = [
 
 [[package]]
 name = "dump_syms"
-version = "2.3.9"
+version = "2.4.0"
 dependencies = [
  "anyhow",
  "bitflags 2.13.2",

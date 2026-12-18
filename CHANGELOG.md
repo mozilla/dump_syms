@@ -8,6 +8,34 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 
 ## [Unreleased] - ReleaseDate
 
+## [2.4.0] - 2026-12-18
+
+### Added
+
+- Added the `--accept-unknown-variant` option to dump objects with unknown
+  variants of a CPU architecture instead of failing (#754)
+- Declared the minimum supported Rust version (1.89)
+
+### Changed
+
+- Dumping a single file now uses several cores: demangling, CFI generation
+  and symbol formatting run in parallel (~30% faster on large DWARF files)
+- The input file is memory-mapped instead of being read in memory
+- The `.sym` records are written faster, without going through `core::fmt`
+- When dumping several files, a file that fails is logged and the other ones
+  are still dumped
+- Moved to the 2024 edition
+- Updated the dependencies, including `reqwest` 0.13, `hashbrown` 0.17 and
+  `dirs` 7
+
+### Fixed
+
+- Fixed hangs when dumping several files (#594, #668)
+- Don't give up on a symbol file when the symbol server answers 405 to HEAD
+  requests
+- Return errors instead of panicking on unexpected input
+- Propagate the original panic when a worker thread panics
+
 ## [2.3.9] - 2026-08-14
 
 - Small updates to the dependencies
@@ -198,7 +226,8 @@ The crate can be used to build a stand-alone executable or as a library to
 provide symbol-file generation in other tools.
 
 <!-- next-url -->
-[Unreleased]: https://github.com/mozilla/dump_syms/compare/v2.3.9...HEAD
+[Unreleased]: https://github.com/mozilla/dump_syms/compare/v2.4.0...HEAD
+[2.4.0]: https://github.com/mozilla/dump_syms/compare/v2.3.9...v2.4.0
 [2.3.9]: https://github.com/mozilla/dump_syms/compare/v2.3.8...v2.3.9
 [2.3.8]: https://github.com/mozilla/dump_syms/compare/v2.3.7...v2.3.8
 [2.3.7]: https://github.com/mozilla/dump_syms/compare/v2.3.6...v2.3.7
