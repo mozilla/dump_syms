@@ -1,0 +1,80 @@
+# Publishes the dump_syms crate to crates.io when a `v<version>` tag is pushed.
+#
+# Publishing uses trusted publishing, so no token is stored in the repository:
+# the trusted publisher on crates.io names this workflow, publish.yml, and the
+# release environment, which only allows `v*` tags.
+
+name: Publish to crates.io
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions: {}
+
+jobs:
+  test:
+    name: Rust tests
+    if: github.repository == 'mozilla/dump_syms'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Rust
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+      - run: cargo test --workspace --all-features --locked
+      - run: cargo package --locked
+
+  publish:
+    name: Publish to crates.io
+    needs: [test]
+    runs-on: ubuntu-24.04
+    environment:
+      name: release
+      url: https://crates.io/crates/dump_syms
+    permissions:
+      id-token: write # Trusted publishing to crates.io.
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Rust
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+      - name: Check the tag and whether the version is already published
+        id: check
+        shell: bash
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          version=$(cargo metadata --no-deps --format-version 1 --locked \
+            | jq -er '.packages[] | select(.name == "dump_syms") | .version')
+          if [ "$TAG" != "v$version" ]; then
+            echo "::error::Tag $TAG does not match the crate version (expected v$version)"
+            exit 1
+          fi
+          # Skipping a published version lets a failed release be run again.
+          # https://doc.rust-lang.org/cargo/reference/registry-index.html#index-files
+          versions=$(curl -fsS --retry 3 https://index.crates.io/du/mp/dump_syms \
+            | jq -er '.vers | if type == "string" then . else error("invalid crate index entry") end')
+          if grep -qxF "$version" <<< "$versions"; then
+            echo "::notice::dump_syms $version is already on crates.io"
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Get a crates.io token by trusted publishing
+        id: auth
+        if: steps.check.outputs.publish == 'true'
+        uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1.0.6
+      - name: Publish
+        if: steps.check.outputs.publish == 'true'
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
+        run: cargo publish --locked --no-verify
