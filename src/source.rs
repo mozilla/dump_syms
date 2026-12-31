@@ -71,13 +71,17 @@ impl SourceFiles {
         compilation_dir: &[u8],
         file: &FileInfo,
     ) -> String {
-        let mut dir = file.dir_str().to_string();
         let name = file.name_str();
-        if !platform.is_absolute_path(&dir) && !compilation_dir.is_empty() {
-            let comp_dir = Self::path_to_string(compilation_dir);
-            dir = platform.join_paths(&comp_dir, &dir);
+        let path = if platform.is_absolute_path(&name) {
+            name.into_owned()
+        } else {
+            let mut dir = file.dir_str().to_string();
+            if !platform.is_absolute_path(&dir) && !compilation_dir.is_empty() {
+                let comp_dir = Self::path_to_string(compilation_dir);
+                dir = platform.join_paths(&comp_dir, &dir);
+            }
+            platform.join_paths(&dir, &name)
         };
-        let path = platform.join_paths(&dir, &name);
 
         if canonicalize {
             // Try to get the real path and in case we're on the machine where the files have been compiled
@@ -190,5 +194,24 @@ impl SourceMap {
         }
 
         Some(remapping)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::borrow::Cow;
+
+    #[test]
+    fn windows_paths_in_elf_debug_info() {
+        let resolve = |dir: &[u8], name: &[u8]| {
+            let file = FileInfo::new(Cow::Borrowed(dir), Cow::Borrowed(name));
+            SourceFiles::get_path(Platform::Linux, false, b"C:/build", &file)
+        };
+
+        assert_eq!(resolve(b"D:/src", b"main.cpp"), "D:/src/main.cpp");
+        assert_eq!(resolve(b"src", b"D:/lib/util.cpp"), "D:/lib/util.cpp");
+        assert_eq!(resolve(b"src", br"d:\lib\util.cpp"), r"d:\lib\util.cpp");
+        assert_eq!(resolve(b"src", b"main.cpp"), "C:/build/src/main.cpp");
     }
 }
