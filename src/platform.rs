@@ -23,7 +23,11 @@ impl Platform {
 
     pub fn is_absolute_path(&self, path: &str) -> bool {
         match self {
-            Platform::Linux | Platform::Mac => path.starts_with('/'),
+            Platform::Linux | Platform::Mac => {
+                // DWARF paths reflect the build host, which can be Windows.
+                path.starts_with('/')
+                    || matches!(path.as_bytes(), [drive, b':', b'/' | b'\\', ..] if drive.is_ascii_alphabetic())
+            }
             Platform::Win => {
                 // Detect "/...", "\...", "C:\..." and "C:/...".
                 let first_fragment = match path.find(['/', '\\']) {
